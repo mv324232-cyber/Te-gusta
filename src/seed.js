@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS = {
   laborHour: 20,
   overheadPct: 10,
   marginPct: 100,
-  monthlyGoal: 6000,
+  monthlyGoal: 0,
 }
 
 export function emptyState() {
