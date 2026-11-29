@@ -4,6 +4,7 @@ import {
   LayoutDashboard, ClipboardList, CakeSlice, Tags, Egg, ShoppingBasket, Wallet, Users, BookOpen, Settings, Menu, X, MoreHorizontal, LogOut,
 } from 'lucide-react'
 import { useStore } from './store'
+import { clearOfflineCopy } from './session'
 import { Toast, FlyingBee } from './components/ui'
 import Dashboard from './pages/Dashboard'
 import Pedidos from './pages/Pedidos'
@@ -102,7 +103,7 @@ export default function App() {
             {counts[p.id] > 0 && <span className="count">{counts[p.id]}</span>}
           </motion.button>
         ))}
-        <button className="nav-btn" onClick={() => { if (confirm('Sair do app? Você vai precisar do código para entrar de novo.')) window.location.href = '/api/logout' }}>
+        <button className="nav-btn" onClick={() => { if (confirm('Sair do app? Você vai precisar do código para entrar de novo.')) clearOfflineCopy().then(() => { window.location.href = '/api/logout' }) }}>
           <LogOut size={19} strokeWidth={2.4} />
           <span>Sair</span>
         </button>

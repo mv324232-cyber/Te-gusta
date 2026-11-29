@@ -1,13 +1,13 @@
-// Service worker: guarda o app para abrir mais rápido e funcionar sem internet.
-// Login (/entrar), painel (/admin) e API nunca passam pelo cache.
-const CACHE = 'te-gusta-v2'
+// Service worker: guarda o app para abrir mais rápido e funcionar sem internet
+// para quem já entrou com código. Login, painel e API nunca passam pelo cache.
+const CACHE = 'te-gusta-v3'
 const BYPASS = /^\/(api\/|entrar|admin)/
 
 self.addEventListener('install', () => self.skipWaiting())
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))))
-  self.clients.claim()
+  // Apaga as cópias de versões anteriores (inclusive as feitas antes do acesso por código)
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
 })
 
 self.addEventListener('fetch', (e) => {
@@ -17,11 +17,15 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === location.origin && BYPASS.test(url.pathname)) return
 
   if (req.mode === 'navigate') {
-    // Rede primeiro: o servidor confere o código a cada abertura.
+    // Rede primeiro: o servidor confere o código toda vez que o app é aberto.
     e.respondWith(
       fetch(req).then((res) => {
-        const isApp = res.ok && !res.redirected && !BYPASS.test(new URL(res.url).pathname)
-        if (isApp) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/', copy)) }
+        const path = new URL(res.url).pathname
+        if (res.redirected && path.startsWith('/entrar')) {
+          caches.delete(CACHE) // sem código válido: remove a cópia offline
+        } else if (res.ok && !BYPASS.test(path)) {
+          const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/', copy))
+        }
         return res
       }).catch(() => caches.match('/'))
     )

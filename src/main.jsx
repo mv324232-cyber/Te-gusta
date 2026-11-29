@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import { StoreProvider } from './store'
 import './styles.css'
+import { startSessionGuard, startUpdater } from './session'
+
+startSessionGuard()
+startUpdater()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -11,7 +15,3 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </StoreProvider>
   </React.StrictMode>
 )
-
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}))
-}
