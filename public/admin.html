@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#E9B824" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <title>Administração — Te Gusta Doceria</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --honey:#e9b824; --honey-dark:#c99410; --honey-deep:#a87a06; --honey-light:#f7dc6f; --honey-pale:#fcefb4; --honey-mist:#fdf6d8; --cream:#fbf7ee; --paper:#fffdf7;
+      --ink:#4a3a10; --ink-soft:#8a7444; --ink-faint:#b9a57a; --line:#f1e4bd; --red:#d9634c; --red-pale:#fbe5df; --green:#4fa463; --green-pale:#e2f3e5; --gray-pale:#efeadf; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Nunito',system-ui,sans-serif; color:var(--ink); min-height:100dvh;
+      background: var(--cream) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%23f3e3ae' stroke-width='1.5'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='%23f6ebc6' stroke-width='1.5'/%3E%3C/svg%3E"); }
+    h1, h2, h3 { font-family:'Fredoka',sans-serif; font-weight:600; margin:0; }
+    .wrap { max-width:980px; margin:0 auto; padding:24px 16px 60px; }
+    header { display:flex; align-items:center; gap:14px; margin-bottom:22px; flex-wrap:wrap; }
+    header img { width:58px; height:58px; border-radius:16px; }
+    header h1 { font-size:26px; }
+    header p { margin:2px 0 0; color:var(--ink-soft); font-weight:700; font-size:14px; }
+    header .sp { flex:1; }
+    .card { background:var(--paper); border:2px solid var(--line); border-radius:20px; padding:20px; box-shadow:0 8px 26px -12px rgba(168,122,6,.35); margin-bottom:16px; animation: up .45s cubic-bezier(.2,.9,.3,1.2) both; }
+    @keyframes up { from { opacity:0; transform:translateY(16px); } }
+    .card h2 { font-size:19px; margin-bottom:14px; }
+    label { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:var(--ink-soft); }
+    input, select { font: 600 16px 'Nunito',sans-serif; color:var(--ink); padding:11px 12px; border:2px solid var(--line); border-radius:12px; background:white; outline:none; width:100%; }
+    input:focus, select:focus { border-color:var(--honey); box-shadow:0 0 0 4px rgba(233,184,36,.18); }
+    .row { display:grid; grid-template-columns: 2fr 1fr auto; gap:12px; align-items:end; }
+    .btn { border:0; cursor:pointer; font: 800 14px 'Nunito',sans-serif; padding:11px 16px; border-radius:12px; color:var(--ink); white-space:nowrap;
+      background:linear-gradient(135deg,var(--honey-light),var(--honey)); box-shadow:0 4px 0 var(--honey-dark); transition: transform .1s, filter .15s; }
+    .btn:hover { filter:brightness(1.05); }
+    .btn:active { transform:translateY(2px); box-shadow:0 2px 0 var(--honey-dark); }
+    .btn.ghost { background:var(--paper); border:2px solid var(--line); box-shadow:none; }
+    .btn.sm { padding:7px 10px; font-size:12.5px; border-radius:10px; }
+    .btn.danger { background:var(--red-pale); color:var(--red); box-shadow:none; }
+    .btn:disabled { opacity:.6; cursor:wait; }
+    .stats { display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin-bottom:16px; }
+    .stat { background:var(--paper); border:2px solid var(--line); border-radius:16px; padding:14px; }
+    .stat b { display:block; font: 600 26px 'Fredoka',sans-serif; }
+    .stat span { font-size:12px; font-weight:800; color:var(--ink-soft); text-transform:uppercase; }
+    .new { background:linear-gradient(135deg,var(--honey-mist),#fff6d6); border:2px dashed var(--honey); border-radius:16px; padding:16px; margin-top:14px; display:none; text-align:center; }
+    .new.show { display:block; animation: up .4s both; }
+    .new .code { font: 700 34px 'Fredoka',monospace; letter-spacing:4px; margin:6px 0 12px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+    .chip { border:2px solid var(--line); background:var(--paper); padding:6px 12px; border-radius:99px; font:800 13px 'Nunito',sans-serif; color:var(--ink-soft); cursor:pointer; }
+    .chip.on { background:var(--honey-light); border-color:var(--honey-light); color:var(--ink); }
+    .filters input { max-width:240px; margin-left:auto; padding:8px 12px; }
+    .item { display:grid; grid-template-columns: 150px 1fr auto; gap:12px; align-items:center; padding:13px 4px; border-bottom:1.5px dashed var(--line); }
+    .item:last-child { border-bottom:0; }
+    .item .c { font: 700 18px 'Fredoka',monospace; letter-spacing:2px; }
+    .item .who { font-weight:800; }
+    .item .meta { font-size:12.5px; color:var(--ink-soft); margin-top:2px; }
+    .item .acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+    .badge { display:inline-block; font-size:11.5px; font-weight:800; padding:2px 9px; border-radius:99px; margin-left:6px; vertical-align:2px; }
+    .b-ativo { background:var(--green-pale); color:var(--green); }
+    .b-desativado { background:var(--gray-pale); color:#8b826d; }
+    .b-expirado { background:var(--red-pale); color:var(--red); }
+    .empty { text-align:center; color:var(--ink-soft); padding:30px 10px; font-weight:700; }
+    .login { max-width:380px; margin:10vh auto 0; text-align:center; }
+    .login img { width:120px; border-radius:22px; }
+    .login h1 { margin:10px 0 4px; }
+    .login p { color:var(--ink-soft); font-weight:700; margin:0 0 16px; }
+    .login .btn { width:100%; margin-top:12px; }
+    .err { color:var(--red); font-weight:800; min-height:20px; margin-top:10px; font-size:14px; }
+    .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(120px); background:var(--ink); color:var(--honey-pale); padding:12px 18px;
+      border-radius:14px; font-weight:800; transition: transform .35s cubic-bezier(.2,.9,.3,1.3); z-index:10; max-width:90vw; }
+    .toast.show { transform:translateX(-50%) translateY(0); }
+    details summary { cursor:pointer; font: 600 17px 'Fredoka',sans-serif; }
+    .pw { display:grid; grid-template-columns: 1fr 1fr auto; gap:12px; align-items:end; margin-top:14px; }
+    .hidden { display:none !important; }
+    @media (max-width: 720px) {
+      .row, .pw { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(3,1fr); gap:8px; }
+      .stat b { font-size:21px; } .stat { padding:10px; }
+      .item { grid-template-columns: 1fr; gap:6px; }
+      .item .acts { justify-content:flex-start; }
+      .filters input { max-width:none; margin-left:0; }
+      header h1 { font-size:22px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login do administrador -->
+  <form id="loginView" class="wrap login hidden">
+    <div class="card">
+      <img src="/logo.jpg" alt="" />
+      <h1>Administração 🔐</h1>
+      <p>Área para gerar os códigos de acesso.</p>
+      <input id="pass" type="password" placeholder="Senha do administrador" autocomplete="current-password" />
+      <button class="btn" id="loginBtn" type="submit">Entrar</button>
+      <div class="err" id="loginErr"></div>
+    </div>
+  </form>
+
+  <!-- Painel -->
+  <div id="panel" class="wrap hidden">
+    <header>
+      <img src="/logo.jpg" alt="" />
+      <div><h1>Códigos de acesso</h1><p>Quem tiver um código ativo consegue usar o app.</p></div>
+      <span class="sp"></span>
+      <a class="btn ghost" href="/" style="text-decoration:none">Abrir o app</a>
+      <button class="btn ghost" id="logout">Sair</button>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><span>Ativos</span><b id="sAtivo">0</b></div>
+      <div class="stat"><span>Desativados</span><b id="sDesativado">0</b></div>
+      <div class="stat"><span>Expirados</span><b id="sExpirado">0</b></div>
+    </div>
+
+    <form class="card" id="createForm">
+      <h2>✨ Gerar novo código</h2>
+      <div class="row">
+        <label>Para quem é<input id="label" placeholder="Ex.: Maria (confeiteira)" maxlength="80" /></label>
+        <label>Validade
+          <select id="days">
+            <option value="0">Sem validade</option><option value="7">7 dias</option><option value="30">30 dias</option>
+            <option value="90">90 dias</option><option value="365">1 ano</option>
+          </select>
+        </label>
+        <button class="btn" id="createBtn" type="submit">Gerar código</button>
+      </div>
+      <div class="new" id="newBox">
+        <div style="font-weight:800;color:var(--ink-soft)">Código criado para <span id="newWho"></span>:</div>
+        <div class="code" id="newCode"></div>
+        <div class="actions">
+          <button type="button" class="btn sm" id="newCopyLink">Copiar link de acesso</button>
+          <button type="button" class="btn sm ghost" id="newCopy">Copiar código</button>
+          <button type="button" class="btn sm ghost" id="newWa">Enviar no WhatsApp</button>
+        </div>
+      </div>
+    </form>
+
+    <div class="card">
+      <div class="filters" id="filters">
+        <button class="chip on" data-f="todos">Todos</button>
+        <button class="chip" data-f="ativo">Ativos</button>
+        <button class="chip" data-f="desativado">Desativados</button>
+        <button class="chip" data-f="expirado">Expirados</button>
+        <input id="search" placeholder="Buscar nome ou código..." />
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>🔑 Trocar senha do administrador</summary>
+        <form class="pw" id="pwForm">
+          <label>Senha atual<input id="pwCur" type="password" autocomplete="current-password" /></label>
+          <label>Nova senha (mín. 8)<input id="pwNew" type="password" autocomplete="new-password" minlength="8" /></label>
+          <button class="btn" type="submit">Salvar</button>
+        </form>
+      </details>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id)
+    let codes = [], filter = 'todos'
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+    const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR') : '—'
+    const fmtDateTime = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'
+    const linkFor = (code) => `${location.origin}/entrar?codigo=${code}`
+    const waText = (c) => `Olá${c.label ? ', ' + c.label.split(' ')[0] : ''}! 🐝\nAqui está seu acesso ao app da Te Gusta Doceria:\n${linkFor(c.code)}\n\nCódigo: ${c.code}`
+
+    function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2400) }
+    async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg) } catch { prompt('Copie:', text) } }
+
+    async function api(body) {
+      const r = await fetch('/api/admin', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
+      const d = await r.json().catch(() => ({ ok: false, error: 'Erro no servidor.' }))
+      if (r.status === 401 && body?.action !== 'login' && body?.action !== 'password') showLogin()
+      return d
+    }
+
+    function showLogin() { $('panel').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('pass').focus() }
+    function showPanel() { $('loginView').classList.add('hidden'); $('panel').classList.remove('hidden') }
+
+    function render() {
+      const counts = { ativo: 0, desativado: 0, expirado: 0 }
+      codes.forEach((c) => counts[c.status]++)
+      $('sAtivo').textContent = counts.ativo; $('sDesativado').textContent = counts.desativado; $('sExpirado').textContent = counts.expirado
+      const q = $('search').value.trim().toLowerCase()
+      const list = codes.filter((c) => (filter === 'todos' || c.status === filter) && (!q || c.code.toLowerCase().includes(q) || (c.label || '').toLowerCase().includes(q)))
+      if (!list.length) { $('list').innerHTML = `<div class="empty">${codes.length ? 'Nenhum código neste filtro.' : 'Nenhum código ainda. Gere o primeiro acima! 🐝'}</div>`; return }
+      $('list').innerHTML = list.map((c) => `
+        <div class="item" data-id="${c.id}">
+          <div class="c">${esc(c.code)}</div>
+          <div>
+            <div class="who">${esc(c.label) || '<span style="color:var(--ink-faint)">Sem nome</span>'}<span class="badge b-${c.status}">${c.status}</span></div>
+            <div class="meta">Criado em ${fmtDate(c.createdAt)} · ${c.expiresAt ? 'válido até ' + fmtDate(c.expiresAt) : 'sem validade'} · último acesso: ${fmtDateTime(c.lastUsedAt)} · ${c.uses || 0} entrada(s)</div>
+          </div>
+          <div class="acts">
+            <button class="btn sm" data-a="link">Copiar link</button>
+            <button class="btn sm ghost" data-a="wa">WhatsApp</button>
+            <button class="btn sm ghost" data-a="toggle">${c.active ? 'Desativar' : 'Reativar'}</button>
+            ${c.status === 'expirado' ? '<button class="btn sm ghost" data-a="extend">Renovar 30 dias</button>' : ''}
+            <button class="btn sm ghost" data-a="rename">Renomear</button>
+            <button class="btn sm danger" data-a="delete">Excluir</button>
+          </div>
+        </div>`).join('')
+    }
+
+    async function load() {
+      const d = await api()
+      if (!d.ok) return showLogin()
+      codes = d.codes; showPanel(); render()
+    }
+
+    $('loginView').addEventListener('submit', async (e) => {
+      e.preventDefault(); $('loginErr').textContent = ''; $('loginBtn').disabled = true
+      const d = await api({ action: 'login', password: $('pass').value })
+      $('loginBtn').disabled = false
+      if (!d.ok) { $('loginErr').textContent = d.error; return }
+      $('pass').value = ''; load()
+    })
+    $('logout').onclick = async () => { await api({ action: 'logout' }); showLogin() }
+
+    let last = null
+    $('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); $('createBtn').disabled = true
+      const d = await api({ action: 'create', label: $('label').value, days: $('days').value })
+      $('createBtn').disabled = false
+      if (!d.ok) return toast(d.error)
+      last = d.code; codes.unshift(d.code); render()
+      $('newWho').textContent = d.code.label || 'sem nome'; $('newCode').textContent = d.code.code
+      $('newBox').classList.remove('show'); void $('newBox').offsetWidth; $('newBox').classList.add('show')
+      $('label').value = ''
+    })
+    $('newCopyLink').onclick = () => copy(linkFor(last.code), 'Link copiado!')
+    $('newCopy').onclick = () => copy(last.code, 'Código copiado!')
+    $('newWa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(waText(last)), '_blank')
+
+    $('filters').addEventListener('click', (e) => {
+      const f = e.target.dataset.f; if (!f) return
+      filter = f; document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c.dataset.f === f)); render()
+    })
+    $('search').addEventListener('input', render)
+
+    $('list').addEventListener('click', async (e) => {
+      const a = e.target.dataset.a; if (!a) return
+      const id = e.target.closest('.item').dataset.id, c = codes.find((x) => x.id === id)
+      if (a === 'link') return copy(linkFor(c.code), 'Link copiado!')
+      if (a === 'wa') return window.open('https://wa.me/?text=' + encodeURIComponent(waText(c)), '_blank')
+      let body = { action: a, id }
+      if (a === 'delete' && !confirm(`Excluir o código ${c.code}${c.label ? ' (' + c.label + ')' : ''}? Quem usa este código perde o acesso.`)) return
+      if (a === 'toggle' && c.active && !confirm(`Desativar ${c.code}? A pessoa perde o acesso na próxima vez que abrir o app.`)) return
+      if (a === 'rename') { const n = prompt('Para quem é este código?', c.label || ''); if (n === null) return; body.label = n }
+      if (a === 'extend') body.days = 30
+      e.target.disabled = true
+      const d = await api(body)
+      if (!d.ok) { e.target.disabled = false; return toast(d.error) }
+      codes = d.codes; render()
+      toast({ toggle: c.active ? 'Código desativado' : 'Código reativado', delete: 'Código excluído', rename: 'Nome atualizado', extend: 'Validade renovada' }[a])
+    })
+
+    $('pwForm').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const d = await api({ action: 'password', currentPassword: $('pwCur').value, newPassword: $('pwNew').value })
+      if (!d.ok) return toast(d.error)
+      $('pwCur').value = $('pwNew').value = ''; toast('Senha alterada!')
+    })
+
+    load()
+  </script>
+</body>
+</html>

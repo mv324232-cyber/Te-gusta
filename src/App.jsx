@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  LayoutDashboard, ClipboardList, CakeSlice, Tags, Egg, ShoppingBasket, Wallet, Users, BookOpen, Settings, Menu, X, MoreHorizontal,
+  LayoutDashboard, ClipboardList, CakeSlice, Tags, Egg, ShoppingBasket, Wallet, Users, BookOpen, Settings, Menu, X, MoreHorizontal, LogOut,
 } from 'lucide-react'
 import { useStore } from './store'
 import { Toast, FlyingBee } from './components/ui'
@@ -102,6 +102,10 @@ export default function App() {
             {counts[p.id] > 0 && <span className="count">{counts[p.id]}</span>}
           </motion.button>
         ))}
+        <button className="nav-btn" onClick={() => { if (confirm('Sair do app? Você vai precisar do código para entrar de novo.')) window.location.href = '/api/logout' }}>
+          <LogOut size={19} strokeWidth={2.4} />
+          <span>Sair</span>
+        </button>
         <div className="sidebar-foot">
           <FlyingBee size={46} />
           <span>Doce gestão, lucro de verdade 🍯</span>
