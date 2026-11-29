@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useMemo, useReducer, useState, useCallback, useRef } from 'react'
+import { createSync, clearMeta } from './sync'
 import { emptyState, sampleState, DEFAULT_SETTINGS } from './seed'
 
 const KEY = 'te-gusta-doceria:v1'
@@ -21,6 +22,7 @@ function reducer(state, action) {
     case 'settings':
       return { ...state, settings: { ...state.settings, ...action.data } }
     case 'replace':
+    case 'remote':
       return { samplesCleared: true, ...normalize(action.state) }
     case 'batch':
       return action.ops.reduce(reducer, state)
@@ -69,12 +71,41 @@ function load() {
 }
 
 export function StoreProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, null, load)
+  const [state, rawDispatch] = useReducer(reducer, null, load)
   const [toast, setToast] = useState(null)
+  const [sync, setSync] = useState({ status: import.meta.env.PROD ? 'saving' : 'local', accountName: '', lastSync: null })
+  const stateRef = useRef(state)
+  const syncRef = useRef(null)
+  stateRef.current = state
 
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(state))
   }, [state])
+
+  // Sincronização com a conta na nuvem (só no site publicado)
+  useEffect(() => {
+    if (!import.meta.env.PROD) return
+    const engine = createSync({
+      getState: () => stateRef.current,
+      applyRemote: (data) => {
+        const next = { samplesCleared: true, ...normalize(data) }
+        stateRef.current = next
+        rawDispatch({ type: 'remote', state: next })
+      },
+      onStatus: (s) => setSync((prev) => ({ ...prev, ...s, lastSync: s.lastSync || prev.lastSync })),
+      onUnauthorized: () => window.location.replace('/entrar'),
+    })
+    syncRef.current = engine
+    return () => engine.stop()
+  }, [])
+
+  // Toda alteração feita aqui é registrada para ser enviada à nuvem
+  const dispatch = useCallback((action) => {
+    rawDispatch(action)
+    // aplica já no ref para o envio pegar o estado novo
+    stateRef.current = reducer(stateRef.current, action)
+    syncRef.current?.localChange(action)
+  }, [])
 
   const notify = useCallback((msg) => {
     setToast({ msg, id: Date.now() })
@@ -93,11 +124,18 @@ export function StoreProvider({ children }) {
         remove: (col, id) => ({ type: 'remove', col, id }),
       },
       notify,
+      /** Envia o que falta e apaga os dados deste aparelho (eles ficam salvos na conta) */
+      async logout() {
+        try { await syncRef.current?.flush() } catch {}
+        syncRef.current?.stop()
+        localStorage.removeItem(KEY)
+        clearMeta()
+      },
     }),
-    [notify]
+    [notify, dispatch]
   )
 
-  return <Ctx.Provider value={{ state, ...api, toast }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ state, ...api, toast, sync }}>{children}</Ctx.Provider>
 }
 
 export const useStore = () => useContext(Ctx)

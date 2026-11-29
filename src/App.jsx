@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  LayoutDashboard, ClipboardList, CakeSlice, Tags, Egg, ShoppingBasket, Wallet, Users, BookOpen, Settings, Menu, X, MoreHorizontal, LogOut,
+  LayoutDashboard, ClipboardList, CakeSlice, Tags, Egg, ShoppingBasket, Wallet, Users, BookOpen, Settings, Menu, X, MoreHorizontal, LogOut, Cloud, CloudOff, RefreshCw,
 } from 'lucide-react'
 import { useStore } from './store'
 import { clearOfflineCopy } from './session'
@@ -38,8 +38,42 @@ function readHash() {
   return { page: PAGES.some((p) => p.id === page) ? page : 'painel', params }
 }
 
+const SYNC_LABEL = {
+  synced: { text: 'Sincronizado', icon: Cloud, color: 'var(--green)' },
+  saving: { text: 'Salvando...', icon: RefreshCw, color: 'var(--honey-deep)' },
+  offline: { text: 'Sem internet · salvo no aparelho', icon: CloudOff, color: 'var(--ink-soft)' },
+  error: { text: 'Erro ao sincronizar', icon: CloudOff, color: 'var(--red)' },
+  local: { text: 'Modo local', icon: CloudOff, color: 'var(--ink-soft)' },
+}
+
+function SyncBadge({ sync }) {
+  const s = SYNC_LABEL[sync.status] || SYNC_LABEL.saving
+  return (
+    <div className="sync-badge" title={sync.lastSync ? `Última sincronização: ${sync.lastSync.toLocaleTimeString('pt-BR')}` : ''}>
+      {sync.accountName && <div className="acc">👤 {sync.accountName}</div>}
+      <div className="st" style={{ color: s.color }}>
+        <motion.span animate={sync.status === 'saving' ? { rotate: 360 } : { rotate: 0 }} transition={sync.status === 'saving' ? { repeat: Infinity, duration: 1, ease: 'linear' } : {}} style={{ display: 'inline-flex' }}>
+          <s.icon size={14} />
+        </motion.span>
+        {s.text}
+      </div>
+    </div>
+  )
+}
+
+function SyncDot({ sync }) {
+  const s = SYNC_LABEL[sync.status] || SYNC_LABEL.saving
+  return (
+    <span title={s.text} style={{ width: 36, display: 'inline-flex', justifyContent: 'center', color: s.color }}>
+      <motion.span animate={sync.status === 'saving' ? { rotate: 360 } : { rotate: 0 }} transition={sync.status === 'saving' ? { repeat: Infinity, duration: 1, ease: 'linear' } : {}} style={{ display: 'inline-flex' }}>
+        <s.icon size={20} />
+      </motion.span>
+    </span>
+  )
+}
+
 export default function App() {
-  const { state, toast } = useStore()
+  const { state, toast, sync, logout } = useStore()
   const [route, setRoute] = useState(readHash)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -69,7 +103,7 @@ export default function App() {
           <img src="./logo.jpg" alt="" />
           <b style={{ fontFamily: 'var(--font-title)', color: 'var(--honey-dark)', fontSize: 20 }}>{state.settings.businessName}</b>
         </div>
-        <span style={{ width: 36 }} />
+        <SyncDot sync={sync} />
       </div>
 
       <AnimatePresence>
@@ -103,10 +137,11 @@ export default function App() {
             {counts[p.id] > 0 && <span className="count">{counts[p.id]}</span>}
           </motion.button>
         ))}
-        <button className="nav-btn" onClick={() => { if (confirm('Sair do app? Você vai precisar do código para entrar de novo.')) clearOfflineCopy().then(() => { window.location.href = '/api/logout' }) }}>
+        <button className="nav-btn" onClick={async () => { if (!confirm('Sair do app? Seus dados ficam salvos na conta, e você vai precisar do código para entrar de novo.')) return; await logout(); await clearOfflineCopy(); window.location.href = '/api/logout' }}>
           <LogOut size={19} strokeWidth={2.4} />
           <span>Sair</span>
         </button>
+        <SyncBadge sync={sync} />
         <div className="sidebar-foot">
           <FlyingBee size={46} />
           <span>Doce gestão, lucro de verdade 🍯</span>

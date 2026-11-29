@@ -103,7 +103,10 @@ a { color: var(--honey-deep); }
   margin-left: auto; background: var(--red); color: white; font-size: 11px;
   padding: 1px 7px; border-radius: 99px;
 }
-.sidebar-foot { margin-top: auto; padding: 14px 8px 4px; display: flex; align-items: center; gap: 10px; color: var(--ink-soft); font-size: 12px; }
+.sync-badge { margin: auto 6px 0; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.6); border: 2px solid var(--line); font-size: 12.5px; font-weight: 800; }
+.sync-badge .acc { color: var(--ink); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync-badge .st { display: flex; align-items: center; gap: 6px; }
+.sidebar-foot { margin-top: 0; padding: 14px 8px 4px; display: flex; align-items: center; gap: 10px; color: var(--ink-soft); font-size: 12px; }
 
 .main { flex: 1; min-width: 0; padding: 28px clamp(16px, 3vw, 40px) 60px; }
 .topbar { display: none; }

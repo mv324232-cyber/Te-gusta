@@ -1,6 +1,6 @@
 // Bloqueia o app para quem não entrou com um código válido.
 import { next } from '@vercel/functions'
-import { verifyToken, readCookie, loadCodes, codeStatus, SESSION_COOKIE } from './lib/auth.js'
+import { verifyToken, readCookie, rpc, SESSION_COOKIE } from './lib/auth.js'
 
 export const config = {
   // Tudo, exceto: login, painel admin, API e arquivos públicos (ícones, manifesto)
@@ -21,9 +21,8 @@ export default async function middleware(request) {
   // Ao abrir o app, confere se o código ainda está ativo (permite desativar o acesso)
   if (isPage) {
     try {
-      const { codes } = await loadCodes()
-      const code = codes.find((c) => c.id === session.c)
-      if (!code || codeStatus(code) !== 'ativo') return deny()
+      const r = await rpc('tg_session', { p_code_id: session.c })
+      if (!r.ok && r.migrated !== false) return deny() // antes da migração, /api/session cuida disso
     } catch (e) {
       console.error('Falha ao conferir código', e)
     }

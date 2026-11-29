@@ -37,7 +37,7 @@
     .btn.sm { padding:7px 10px; font-size:12.5px; border-radius:10px; }
     .btn.danger { background:var(--red-pale); color:var(--red); box-shadow:none; }
     .btn:disabled { opacity:.6; cursor:wait; }
-    .stats { display:grid; grid-template-columns: repeat(3,1fr); gap:12px; margin-bottom:16px; }
+    .stats { display:grid; grid-template-columns: repeat(4,1fr); gap:12px; margin-bottom:16px; }
     .stat { background:var(--paper); border:2px solid var(--line); border-radius:16px; padding:14px; }
     .stat b { display:block; font: 600 26px 'Fredoka',sans-serif; }
     .stat span { font-size:12px; font-weight:800; color:var(--ink-soft); text-transform:uppercase; }
@@ -72,9 +72,24 @@
     details summary { cursor:pointer; font: 600 17px 'Fredoka',sans-serif; }
     .pw { display:grid; grid-template-columns: 1fr 1fr auto; gap:12px; align-items:end; margin-top:14px; }
     .hidden { display:none !important; }
+    .acc { border:2px solid var(--line); border-radius:18px; margin-bottom:14px; overflow:hidden; background:var(--paper); animation: up .4s both; }
+    .acc-head { display:flex; align-items:center; gap:10px; padding:12px 14px; background:linear-gradient(135deg,var(--honey-mist),#fff8e0); flex-wrap:wrap; }
+    .acc-head h3 { font-size:18px; }
+    .acc-head .meta { font-size:12.5px; color:var(--ink-soft); font-weight:700; }
+    .acc-head .sp { flex:1; }
+    .acc-body { padding:4px 14px; }
+    .acc-body .item { grid-template-columns: 130px 1fr auto; }
+    .newacc { display:none; }
+    .newacc.show { display:flex; }
+    dialog { border:2px solid var(--line); border-radius:20px; padding:20px; background:var(--paper); color:var(--ink); max-width:420px; width:calc(100% - 32px); box-shadow:0 22px 60px -18px rgba(168,122,6,.5); }
+    dialog::backdrop { background:rgba(74,58,16,.35); backdrop-filter: blur(3px); }
+    dialog h3 { margin-bottom:10px; }
+    dialog .actions { justify-content:flex-end; margin-top:16px; }
+    .row.three { grid-template-columns: 1.3fr 1.3fr 1fr auto; }
+    @media (max-width: 720px) { .row.three { grid-template-columns: 1fr; } .acc-body .item { grid-template-columns: 1fr; } }
     @media (max-width: 720px) {
       .row, .pw { grid-template-columns: 1fr; }
-      .stats { grid-template-columns: repeat(3,1fr); gap:8px; }
+      .stats { grid-template-columns: repeat(2,1fr); gap:8px; }
       .stat b { font-size:21px; } .stat { padding:10px; }
       .item { grid-template-columns: 1fr; gap:6px; }
       .item .acts { justify-content:flex-start; }
@@ -100,13 +115,14 @@
   <div id="panel" class="wrap hidden">
     <header>
       <img src="/logo.jpg" alt="" />
-      <div><h1>Códigos de acesso</h1><p>Quem tiver um código ativo consegue usar o app.</p></div>
+      <div><h1>Contas e códigos</h1><p>Cada conta tem seus próprios dados. Vincule quantos códigos quiser a uma conta.</p></div>
       <span class="sp"></span>
       <a class="btn ghost" href="/" style="text-decoration:none">Abrir o app</a>
       <button class="btn ghost" id="logout">Sair</button>
     </header>
 
     <div class="stats">
+      <div class="stat"><span>Contas</span><b id="sContas">0</b></div>
       <div class="stat"><span>Ativos</span><b id="sAtivo">0</b></div>
       <div class="stat"><span>Desativados</span><b id="sDesativado">0</b></div>
       <div class="stat"><span>Expirados</span><b id="sExpirado">0</b></div>
@@ -114,18 +130,25 @@
 
     <form class="card" id="createForm">
       <h2>✨ Gerar novo código</h2>
-      <div class="row">
-        <label>Para quem é<input id="label" placeholder="Ex.: Maria (confeiteira)" maxlength="80" /></label>
+      <div class="row three">
+        <label>Vincular à conta
+          <select id="accountSel"></select>
+        </label>
+        <label class="newacc show" id="accNameWrap">Nome da nova conta<input id="accName" placeholder="Ex.: Doceria da Ana" maxlength="80" /></label>
+        <label>Para quem / aparelho<input id="label" placeholder="Ex.: Celular da Ana" maxlength="80" /></label>
         <label>Validade
           <select id="days">
             <option value="0">Sem validade</option><option value="7">7 dias</option><option value="30">30 dias</option>
             <option value="90">90 dias</option><option value="365">1 ano</option>
           </select>
         </label>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap">
+        <span style="font-size:13px;color:var(--ink-soft);font-weight:700">Todos os códigos da mesma conta veem e editam os mesmos dados.</span>
         <button class="btn" id="createBtn" type="submit">Gerar código</button>
       </div>
       <div class="new" id="newBox">
-        <div style="font-weight:800;color:var(--ink-soft)">Código criado para <span id="newWho"></span>:</div>
+        <div style="font-weight:800;color:var(--ink-soft)">Código para <span id="newWho"></span> · conta <b id="newAcc"></b>:</div>
         <div class="code" id="newCode"></div>
         <div class="actions">
           <button type="button" class="btn sm" id="newCopyLink">Copiar link de acesso</button>
@@ -158,59 +181,104 @@
     </div>
   </div>
 
+  <dialog id="moveDlg">
+    <form method="dialog">
+      <h3>Mover código <span id="moveCode"></span></h3>
+      <p style="margin:0 0 12px;color:var(--ink-soft);font-weight:700;font-size:14px">O código passa a ver os dados da conta escolhida.</p>
+      <label>Vincular à conta<select id="moveSel"></select></label>
+      <div class="actions"><button class="btn ghost" value="cancel">Cancelar</button><button class="btn" value="ok" id="moveOk">Mover</button></div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast"></div>
 
   <script>
     const $ = (id) => document.getElementById(id)
-    let codes = [], filter = 'todos'
+    let codes = [], accounts = [], filter = 'todos', last = null
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
     const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR') : '—'
     const fmtDateTime = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'
     const linkFor = (code) => `${location.origin}/entrar?codigo=${code}`
-    const waText = (c) => `Olá${c.label ? ', ' + c.label.split(' ')[0] : ''}! 🐝\nAqui está seu acesso ao app da Te Gusta Doceria:\n${linkFor(c.code)}\n\nCódigo: ${c.code}`
+    const accName = (id) => accounts.find((a) => a.id === id)?.name || '—'
+    const waText = (c) => `Olá! 🐝\nAqui está seu acesso ao app da Te Gusta Doceria (conta ${accName(c.accountId)}):\n${linkFor(c.code)}\n\nCódigo: ${c.code}`
 
     function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2400) }
     async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg) } catch { prompt('Copie:', text) } }
 
     async function api(body) {
-      const r = await fetch('/api/admin', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
+      const r = await fetch('/api/admin', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
       const d = await r.json().catch(() => ({ ok: false, error: 'Erro no servidor.' }))
       if (r.status === 401 && body?.action !== 'login' && body?.action !== 'password') showLogin()
       return d
     }
+    function setData(d) { if (d.accounts) accounts = d.accounts; if (d.codes) codes = d.codes }
 
     function showLogin() { $('panel').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('pass').focus() }
     function showPanel() { $('loginView').classList.add('hidden'); $('panel').classList.remove('hidden') }
 
-    function render() {
-      const counts = { ativo: 0, desativado: 0, expirado: 0 }
-      codes.forEach((c) => counts[c.status]++)
-      $('sAtivo').textContent = counts.ativo; $('sDesativado').textContent = counts.desativado; $('sExpirado').textContent = counts.expirado
-      const q = $('search').value.trim().toLowerCase()
-      const list = codes.filter((c) => (filter === 'todos' || c.status === filter) && (!q || c.code.toLowerCase().includes(q) || (c.label || '').toLowerCase().includes(q)))
-      if (!list.length) { $('list').innerHTML = `<div class="empty">${codes.length ? 'Nenhum código neste filtro.' : 'Nenhum código ainda. Gere o primeiro acima! 🐝'}</div>`; return }
-      $('list').innerHTML = list.map((c) => `
+    function fillAccountSelect(sel, value, withNew) {
+      sel.innerHTML = (withNew ? '<option value="">➕ Nova conta</option>' : '') +
+        accounts.map((a) => `<option value="${a.id}">👤 ${esc(a.name)}</option>`).join('')
+      if (value !== undefined) sel.value = value
+    }
+
+    function codeRow(c) {
+      return `
         <div class="item" data-id="${c.id}">
           <div class="c">${esc(c.code)}</div>
           <div>
             <div class="who">${esc(c.label) || '<span style="color:var(--ink-faint)">Sem nome</span>'}<span class="badge b-${c.status}">${c.status}</span></div>
-            <div class="meta">Criado em ${fmtDate(c.createdAt)} · ${c.expiresAt ? 'válido até ' + fmtDate(c.expiresAt) : 'sem validade'} · último acesso: ${fmtDateTime(c.lastUsedAt)} · ${c.uses || 0} entrada(s)</div>
+            <div class="meta">${c.expiresAt ? 'válido até ' + fmtDate(c.expiresAt) : 'sem validade'} · último acesso: ${fmtDateTime(c.lastUsedAt)} · ${c.uses || 0} entrada(s)</div>
           </div>
           <div class="acts">
             <button class="btn sm" data-a="link">Copiar link</button>
             <button class="btn sm ghost" data-a="wa">WhatsApp</button>
             <button class="btn sm ghost" data-a="toggle">${c.active ? 'Desativar' : 'Reativar'}</button>
             ${c.status === 'expirado' ? '<button class="btn sm ghost" data-a="extend">Renovar 30 dias</button>' : ''}
+            <button class="btn sm ghost" data-a="move">Mover de conta</button>
             <button class="btn sm ghost" data-a="rename">Renomear</button>
             <button class="btn sm danger" data-a="delete">Excluir</button>
           </div>
-        </div>`).join('')
+        </div>`
+    }
+
+    function render() {
+      const counts = { ativo: 0, desativado: 0, expirado: 0 }
+      codes.forEach((c) => counts[c.status]++)
+      $('sContas').textContent = accounts.length
+      $('sAtivo').textContent = counts.ativo; $('sDesativado').textContent = counts.desativado; $('sExpirado').textContent = counts.expirado
+      const keep = $('accountSel').value
+      fillAccountSelect($('accountSel'), accounts.some((a) => a.id === keep) ? keep : '', true)
+      $('accNameWrap').classList.toggle('show', !$('accountSel').value)
+
+      const q = $('search').value.trim().toLowerCase()
+      const match = (c) => (filter === 'todos' || c.status === filter) && (!q || c.code.toLowerCase().includes(q) || (c.label || '').toLowerCase().includes(q) || accName(c.accountId).toLowerCase().includes(q))
+      const blocks = accounts.map((a) => {
+        const all = codes.filter((c) => c.accountId === a.id)
+        const list = all.filter(match)
+        if (!list.length && (q || filter !== 'todos')) return ''
+        return `
+          <div class="acc" data-acc="${a.id}">
+            <div class="acc-head">
+              <div>
+                <h3>👤 ${esc(a.name)}</h3>
+                <div class="meta">${all.length} código(s) · criada em ${fmtDate(a.createdAt)} · dados ${a.dataUpdatedAt ? 'atualizados em ' + fmtDateTime(a.dataUpdatedAt) : 'ainda não enviados'}</div>
+              </div>
+              <span class="sp"></span>
+              <button class="btn sm" data-aa="link">+ Vincular novo código</button>
+              <button class="btn sm ghost" data-aa="rename">Renomear conta</button>
+              <button class="btn sm danger" data-aa="delete">Excluir conta</button>
+            </div>
+            <div class="acc-body">${list.length ? list.map(codeRow).join('') : '<div class="empty" style="padding:14px">Nenhum código nesta conta. Vincule um para alguém acessar.</div>'}</div>
+          </div>`
+      }).join('')
+      $('list').innerHTML = blocks || `<div class="empty">${accounts.length ? 'Nada encontrado neste filtro.' : 'Nenhuma conta ainda. Gere o primeiro código acima! 🐝'}</div>`
     }
 
     async function load() {
       const d = await api()
       if (!d.ok) return showLogin()
-      codes = d.codes; showPanel(); render()
+      setData(d); showPanel(); render()
     }
 
     $('loginView').addEventListener('submit', async (e) => {
@@ -221,17 +289,22 @@
       $('pass').value = ''; load()
     })
     $('logout').onclick = async () => { await api({ action: 'logout' }); showLogin() }
+    $('accountSel').addEventListener('change', () => $('accNameWrap').classList.toggle('show', !$('accountSel').value))
 
-    let last = null
     $('createForm').addEventListener('submit', async (e) => {
-      e.preventDefault(); $('createBtn').disabled = true
-      const d = await api({ action: 'create', label: $('label').value, days: $('days').value })
+      e.preventDefault()
+      const accountId = $('accountSel').value || null
+      if (!accountId && !$('accName').value.trim() && !$('label').value.trim()) { toast('Dê um nome para a nova conta'); $('accName').focus(); return }
+      $('createBtn').disabled = true
+      const d = await api({ action: 'create', accountId, accountName: $('accName').value, label: $('label').value, days: $('days').value })
       $('createBtn').disabled = false
       if (!d.ok) return toast(d.error)
-      last = d.code; codes.unshift(d.code); render()
-      $('newWho').textContent = d.code.label || 'sem nome'; $('newCode').textContent = d.code.code
+      setData(d); last = d.code
+      $('accountSel').value = d.code.accountId
+      render()
+      $('newWho').textContent = d.code.label || 'sem nome'; $('newAcc').textContent = accName(d.code.accountId); $('newCode').textContent = d.code.code
       $('newBox').classList.remove('show'); void $('newBox').offsetWidth; $('newBox').classList.add('show')
-      $('label').value = ''
+      $('label').value = ''; $('accName').value = ''
     })
     $('newCopyLink').onclick = () => copy(linkFor(last.code), 'Link copiado!')
     $('newCopy').onclick = () => copy(last.code, 'Código copiado!')
@@ -244,20 +317,53 @@
     $('search').addEventListener('input', render)
 
     $('list').addEventListener('click', async (e) => {
+      // ações da conta
+      const aa = e.target.dataset.aa
+      if (aa) {
+        const accId = e.target.closest('.acc').dataset.acc, acc = accounts.find((a) => a.id === accId)
+        if (aa === 'link') {
+          $('accountSel').value = accId; $('accNameWrap').classList.remove('show')
+          $('createForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('label').focus(), 400)
+          toast(`Gerando código para a conta ${acc.name}`); return
+        }
+        let body
+        if (aa === 'rename') { const n = prompt('Novo nome da conta:', acc.name); if (!n) return; body = { action: 'renameAccount', accountId: accId, name: n } }
+        if (aa === 'delete') {
+          const n = codes.filter((c) => c.accountId === accId).length
+          const typed = prompt(`Excluir a conta "${acc.name}"?\n\nIsso apaga TODOS os dados dela (receitas, estoque, encomendas, finanças) e os ${n} código(s) vinculados. Não dá para desfazer.\n\nDigite EXCLUIR para confirmar:`)
+          if (typed?.trim().toUpperCase() !== 'EXCLUIR') return
+          body = { action: 'deleteAccount', accountId: accId }
+        }
+        e.target.disabled = true
+        const d = await api(body)
+        if (!d.ok) { e.target.disabled = false; return toast(d.error) }
+        setData(d); render(); toast(aa === 'rename' ? 'Conta renomeada' : 'Conta excluída')
+        return
+      }
+      // ações do código
       const a = e.target.dataset.a; if (!a) return
       const id = e.target.closest('.item').dataset.id, c = codes.find((x) => x.id === id)
       if (a === 'link') return copy(linkFor(c.code), 'Link copiado!')
       if (a === 'wa') return window.open('https://wa.me/?text=' + encodeURIComponent(waText(c)), '_blank')
       let body = { action: a, id }
-      if (a === 'delete' && !confirm(`Excluir o código ${c.code}${c.label ? ' (' + c.label + ')' : ''}? Quem usa este código perde o acesso.`)) return
-      if (a === 'toggle' && c.active && !confirm(`Desativar ${c.code}? A pessoa perde o acesso na próxima vez que abrir o app.`)) return
-      if (a === 'rename') { const n = prompt('Para quem é este código?', c.label || ''); if (n === null) return; body.label = n }
+      if (a === 'delete' && !confirm(`Excluir o código ${c.code}${c.label ? ' (' + c.label + ')' : ''}? Quem usa este código perde o acesso. Os dados da conta continuam salvos.`)) return
+      if (a === 'toggle' && c.active && !confirm(`Desativar ${c.code}? A pessoa perde o acesso em até 5 minutos.`)) return
+      if (a === 'rename') { const n = prompt('Para quem / qual aparelho é este código?', c.label || ''); if (n === null) return; body.label = n }
       if (a === 'extend') body.days = 30
+      if (a === 'move') {
+        if (accounts.length < 2) return toast('Crie outra conta primeiro (gere um código com "Nova conta").')
+        $('moveCode').textContent = c.code
+        fillAccountSelect($('moveSel'), c.accountId, false)
+        $('moveDlg').showModal()
+        const ok = await new Promise((res) => $('moveDlg').addEventListener('close', () => res($('moveDlg').returnValue === 'ok'), { once: true }))
+        if (!ok || $('moveSel').value === c.accountId) return
+        body.accountId = $('moveSel').value
+      }
       e.target.disabled = true
       const d = await api(body)
       if (!d.ok) { e.target.disabled = false; return toast(d.error) }
-      codes = d.codes; render()
-      toast({ toggle: c.active ? 'Código desativado' : 'Código reativado', delete: 'Código excluído', rename: 'Nome atualizado', extend: 'Validade renovada' }[a])
+      setData(d); render()
+      toast({ toggle: c.active ? 'Código desativado' : 'Código reativado', delete: 'Código excluído', rename: 'Nome atualizado', extend: 'Validade renovada', move: `Código vinculado à conta ${accName(body.accountId)}` }[a])
     })
 
     $('pwForm').addEventListener('submit', async (e) => {

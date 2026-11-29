@@ -1,5 +1,5 @@
 import {
-  loadCodes, saveCodes, saveAdmin, newCode, codeStatus, checkAdminPassword, adminVersion, hashPassword,
+  rpc, saveAdmin, checkAdminPassword, adminVersion, hashPassword,
   signToken, verifyToken, readCookie, cookieHeader, json, sleep, ADMIN_COOKIE, ADMIN_HOURS,
 } from '../lib/auth.js'
 
@@ -9,12 +9,12 @@ async function isAdmin(request) {
   return t.v === (await adminVersion()) // trocar a senha encerra as outras sessões
 }
 
-const view = (c) => ({ ...c, status: codeStatus(c) })
+const list = () => rpc('tg_admin_list')
+const uuidOrNull = (v) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null)
 
 export async function GET(request) {
   if (!(await isAdmin(request))) return json({ ok: false, error: 'Não autorizado' }, 401)
-  const data = await loadCodes()
-  return json({ ok: true, codes: data.codes.map(view) })
+  return json({ ok: true, ...(await list()) })
 }
 
 export async function POST(request) {
@@ -29,48 +29,43 @@ export async function POST(request) {
     const token = await signToken({ admin: true, v: version, e: Date.now() + maxAge * 1000 })
     return json({ ok: true }, 200, { 'set-cookie': cookieHeader(ADMIN_COOKIE, token, maxAge) })
   }
-  if (action === 'logout') {
-    return json({ ok: true }, 200, { 'set-cookie': cookieHeader(ADMIN_COOKIE, '', 0) })
-  }
+  if (action === 'logout') return json({ ok: true }, 200, { 'set-cookie': cookieHeader(ADMIN_COOKIE, '', 0) })
 
   if (!(await isAdmin(request))) return json({ ok: false, error: 'Sessão expirada. Entre novamente.' }, 401)
-  const data = await loadCodes()
 
-  if (action === 'create') {
-    const label = String(body.label || '').trim().slice(0, 80)
-    const days = Number(body.days) || 0
-    let code
-    do { code = newCode() } while (data.codes.some((c) => c.code === code))
-    const item = {
-      id: crypto.randomUUID(), code, label, active: true, createdAt: new Date().toISOString(),
-      expiresAt: days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null, lastUsedAt: null, uses: 0,
+  try {
+    if (action === 'create') {
+      const code = await rpc('tg_admin_create_code', {
+        p_label: String(body.label || '').slice(0, 80), p_days: Number(body.days) || 0,
+        p_account_id: uuidOrNull(body.accountId), p_account_name: String(body.accountName || '').slice(0, 80) || null,
+      })
+      return json({ ok: true, code, ...(await list()) })
     }
-    data.codes.unshift(item)
-    await saveCodes(data)
-    return json({ ok: true, code: view(item) })
+    if (['toggle', 'rename', 'extend', 'move', 'delete'].includes(action)) {
+      await rpc('tg_admin_code', {
+        p_action: action, p_id: uuidOrNull(body.id), p_label: body.label == null ? null : String(body.label).slice(0, 80),
+        p_days: Number(body.days) || 0, p_account_id: uuidOrNull(body.accountId),
+      })
+      return json({ ok: true, ...(await list()) })
+    }
+    if (action === 'renameAccount' || action === 'deleteAccount') {
+      await rpc('tg_admin_account', { p_action: action === 'renameAccount' ? 'rename' : 'delete', p_id: uuidOrNull(body.accountId), p_name: String(body.name || '').slice(0, 80) })
+      return json({ ok: true, ...(await list()) })
+    }
+    if (action === 'password') {
+      const pw = String(body.newPassword || '')
+      if (pw.length < 8) return json({ ok: false, error: 'A nova senha precisa ter pelo menos 8 caracteres.' }, 400)
+      const { ok } = await checkAdminPassword(body.currentPassword)
+      if (!ok) { await sleep(900); return json({ ok: false, error: 'Senha atual incorreta.' }, 401) }
+      const version = (await adminVersion()) + 1
+      await saveAdmin({ ...(await hashPassword(pw)), version, updatedAt: new Date().toISOString() })
+      const maxAge = ADMIN_HOURS * 3600
+      const token = await signToken({ admin: true, v: version, e: Date.now() + maxAge * 1000 })
+      return json({ ok: true }, 200, { 'set-cookie': cookieHeader(ADMIN_COOKIE, token, maxAge) })
+    }
+  } catch (e) {
+    console.error(e)
+    return json({ ok: false, error: /conta não encontrada/.test(e.message) ? 'Conta não encontrada.' : 'Erro ao salvar. Tente de novo.' }, 500)
   }
-
-  const item = data.codes.find((c) => c.id === body.id)
-  if (['toggle', 'delete', 'rename', 'extend'].includes(action) && !item) return json({ ok: false, error: 'Código não encontrado.' }, 404)
-
-  if (action === 'toggle') item.active = !item.active
-  else if (action === 'rename') item.label = String(body.label || '').trim().slice(0, 80)
-  else if (action === 'extend') {
-    const days = Number(body.days) || 0
-    item.expiresAt = days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null
-  } else if (action === 'delete') data.codes = data.codes.filter((c) => c.id !== body.id)
-  else if (action === 'password') {
-    const pw = String(body.newPassword || '')
-    if (pw.length < 8) return json({ ok: false, error: 'A nova senha precisa ter pelo menos 8 caracteres.' }, 400)
-    const { ok } = await checkAdminPassword(body.currentPassword)
-    if (!ok) { await sleep(900); return json({ ok: false, error: 'Senha atual incorreta.' }, 401) }
-    const version = (await adminVersion()) + 1
-    await saveAdmin({ ...(await hashPassword(pw)), version, updatedAt: new Date().toISOString() })
-    const maxAge = ADMIN_HOURS * 3600
-    const token = await signToken({ admin: true, v: version, e: Date.now() + maxAge * 1000 })
-    return json({ ok: true }, 200, { 'set-cookie': cookieHeader(ADMIN_COOKIE, token, maxAge) })
-  } else return json({ ok: false, error: 'Ação desconhecida.' }, 400)
-
-  await saveCodes(data)
-  return json({ ok: true, codes: data.codes.map(view) })
+  return json({ ok: false, error: 'Ação desconhecida.' }, 400)
 }
