@@ -1,0 +1,17 @@
+{
+  "name": "Te Gusta Doceria — Gestão",
+  "short_name": "Te Gusta",
+  "description": "Receitas, custos, estoque, encomendas e finanças da sua confeitaria.",
+  "lang": "pt-BR",
+  "start_url": "./#/painel",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fbf7ee",
+  "theme_color": "#e9b824",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
