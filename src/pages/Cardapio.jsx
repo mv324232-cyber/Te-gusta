@@ -7,14 +7,15 @@ import { brl, recipeCost, waLink } from '../utils'
 export default function Cardapio() {
   const { state, notify } = useStore()
   const { categories, recipes, ingredients, settings } = state
+  const forSale = recipes.filter((r) => !r.isBase)
   const groups = [
-    ...categories.map((c) => ({ c, items: recipes.filter((r) => r.categoryId === c.id) })),
-    { c: { id: 'sem', name: 'Outros', emoji: '🍯' }, items: recipes.filter((r) => !categories.some((c) => c.id === r.categoryId)) },
+    ...categories.map((c) => ({ c, items: forSale.filter((r) => r.categoryId === c.id) })),
+    { c: { id: 'sem', name: 'Outros', emoji: '🍯' }, items: forSale.filter((r) => !categories.some((c) => c.id === r.categoryId)) },
   ].filter((g) => g.items.length)
 
   const text = [
     `🐝 *Cardápio — ${settings.businessName}* 🍯`,
-    ...groups.flatMap((g) => ['', `*${g.c.emoji} ${g.c.name}*`, ...g.items.map((r) => `• ${r.name} — ${brl(recipeCost(r, ingredients, settings).price)}`)]),
+    ...groups.flatMap((g) => ['', `*${g.c.emoji} ${g.c.name}*`, ...g.items.map((r) => `• ${r.name} — ${brl(recipeCost(r, ingredients, settings, recipes).price)}`)]),
     '',
     'Faça sua encomenda! 💛',
   ].join('\n')
@@ -37,7 +38,7 @@ export default function Cardapio() {
                 <div key={r.id} className="menu-item">
                   <span>{r.emoji} {r.name}</span>
                   <span className="dots" />
-                  <span className="p">{brl(recipeCost(r, ingredients, settings).price)}</span>
+                  <span className="p">{brl(recipeCost(r, ingredients, settings, recipes).price)}</span>
                 </div>
               ))}
             </motion.div>

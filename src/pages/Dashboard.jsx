@@ -29,7 +29,8 @@ export default function Dashboard({ go }) {
   const upcoming = [...open].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 5)
   const low = ingredients.filter((i) => Number(i.stock) <= Number(i.minStock))
   const ranked = recipes
-    .map((r) => ({ r, c: recipeCost(r, ingredients, settings) }))
+    .filter((r) => !r.isBase)
+    .map((r) => ({ r, c: recipeCost(r, ingredients, settings, recipes) }))
     .sort((a, b) => b.c.realMargin - a.c.realMargin)
     .slice(0, 5)
   const goal = Number(settings.monthlyGoal) || 0

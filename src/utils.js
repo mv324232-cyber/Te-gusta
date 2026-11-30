@@ -41,15 +41,59 @@ export const costPerBase = (ing) => {
 }
 
 // ---------- Cálculo de receita / ficha técnica ----------
-export function recipeCost(recipe, ingredients, settings) {
+// Uma receita pode usar outra como recheio/base (ex.: 120 g de brigadeiro no panetone).
+export const SUB_UNITS = { g: 'g', kg: 'kg', receita: 'receita(s)', un: 'unidade(s)' }
+
+/** Peso total da receita pronta, em gramas: o informado, ou a soma dos ingredientes (g e ml) */
+export function recipeWeight(recipe, ingredients, recipes = [], seen = new Set()) {
+  if (Number(recipe.batchWeight) > 0) return Number(recipe.batchWeight)
+  return autoWeight(recipe, ingredients, recipes, seen)
+}
+export function autoWeight(recipe, ingredients, recipes = [], seen = new Set()) {
   const map = Object.fromEntries(ingredients.map((i) => [i.id, i]))
+  let w = 0
+  for (const it of recipe.items || []) {
+    if (it.recipeId) {
+      const sub = recipes.find((r) => r.id === it.recipeId)
+      if (sub && !seen.has(sub.id)) w += subGrams(it, sub, ingredients, recipes, new Set([...seen, recipe.id]))
+    } else {
+      const ing = map[it.ingredientId]
+      if (ing && ing.type !== 'embalagem' && baseOf(ing.packUnit) !== 'un') w += toBase(it.qty, it.unit)
+    }
+  }
+  return w
+}
+/** Quantos gramas do recheio a linha representa */
+export function subGrams(line, sub, ingredients, recipes, seen = new Set()) {
+  const q = Number(line.qty) || 0
+  if (line.unit === 'kg') return q * 1000
+  if (line.unit === 'receita') return q * recipeWeight(sub, ingredients, recipes, seen)
+  if (line.unit === 'un') return (q * recipeWeight(sub, ingredients, recipes, seen)) / Math.max(1, Number(sub.yield) || 1)
+  return q
+}
+
+export function recipeCost(recipe, ingredients, settings, recipes = [], seen = new Set()) {
+  const map = Object.fromEntries(ingredients.map((i) => [i.id, i]))
+  const inner = new Set([...seen, recipe.id])
   const lines = (recipe.items || []).map((it) => {
+    if (it.recipeId) {
+      const sub = recipes.find((r) => r.id === it.recipeId)
+      if (!sub) return { ...it, cost: 0, missing: true }
+      if (inner.has(sub.id)) return { ...it, sub, cost: 0, cycle: true }
+      const sc = recipeCost(sub, ingredients, settings, recipes, inner)
+      const weight = recipeWeight(sub, ingredients, recipes, inner)
+      // recheio entra pelo custo dos ingredientes dele (mão de obra e custos indiretos ficam na receita final)
+      const perGram = weight > 0 ? sc.ingredientsCost / weight : 0
+      const grams = subGrams(it, sub, ingredients, recipes, inner)
+      return { ...it, sub, grams, perGram, cost: perGram * grams, incomplete: sc.incomplete || !(weight > 0) }
+    }
     const ing = map[it.ingredientId]
     if (!ing) return { ...it, cost: 0, missing: true }
-    return { ...it, ing, cost: costPerBase(ing) * toBase(it.qty, it.unit) }
+    return { ...it, ing, cost: costPerBase(ing) * toBase(it.qty, it.unit), incomplete: !(costPerBase(ing) > 0) }
   })
-  const ingredientsCost = lines.filter((l) => l.ing && l.ing.type !== 'embalagem').reduce((s, l) => s + l.cost, 0)
-  const packagingCost = lines.filter((l) => l.ing && l.ing.type === 'embalagem').reduce((s, l) => s + l.cost, 0)
+  const isPkg = (l) => l.ing && l.ing.type === 'embalagem'
+  const ingredientsCost = lines.filter((l) => !isPkg(l)).reduce((s, l) => s + l.cost, 0)
+  const packagingCost = lines.filter(isPkg).reduce((s, l) => s + l.cost, 0)
   const materials = ingredientsCost + packagingCost
   const laborCost = ((Number(recipe.prepMinutes) || 0) / 60) * (Number(settings.laborHour) || 0)
   const overheadPct = recipe.overheadPct ?? settings.overheadPct
@@ -64,19 +108,49 @@ export function recipeCost(recipe, ingredients, settings) {
   const unitProfit = price - unitCost
   const realMargin = price > 0 ? (unitProfit / price) * 100 : 0
   const markup = unitCost > 0 ? (price / unitCost - 1) * 100 : 0
+  const weight = recipeWeight(recipe, ingredients, recipes, seen)
   return {
     lines, ingredientsCost, packagingCost, laborCost, overheadCost, extraCost, total,
     yieldQty, unitCost, suggested, price, unitProfit, realMargin, markup,
     batchRevenue: price * yieldQty, batchProfit: unitProfit * yieldQty,
+    weight, costPerGram: weight > 0 ? ingredientsCost / weight : 0,
+    incomplete: lines.some((l) => l.incomplete || l.missing || l.cycle),
   }
 }
 
-/** Ingredientes necessários (em unidade base) para produzir `qty` unidades da receita */
-export function recipeNeeds(recipe, qty) {
+/** Ingredientes necessários (em unidade base) para produzir `qty` unidades — abre os recheios */
+export function recipeNeeds(recipe, qty, recipes = [], ingredients = [], seen = new Set()) {
   const factor = (Number(qty) || 0) / Math.max(1, Number(recipe.yield) || 1)
+  return batchNeeds(recipe, factor, recipes, ingredients, seen)
+}
+function batchNeeds(recipe, factor, recipes, ingredients, seen) {
   const out = {}
+  const inner = new Set([...seen, recipe.id])
   for (const it of recipe.items || []) {
-    out[it.ingredientId] = (out[it.ingredientId] || 0) + toBase(it.qty, it.unit) * factor
+    if (it.recipeId) {
+      const sub = recipes.find((r) => r.id === it.recipeId)
+      if (!sub || inner.has(sub.id)) continue
+      const weight = recipeWeight(sub, ingredients, recipes, inner)
+      if (!(weight > 0)) continue
+      const subFactor = (subGrams(it, sub, ingredients, recipes, inner) / weight) * factor
+      for (const [id, q] of Object.entries(batchNeeds(sub, subFactor, recipes, ingredients, inner))) out[id] = (out[id] || 0) + q
+    } else if (it.ingredientId) {
+      out[it.ingredientId] = (out[it.ingredientId] || 0) + toBase(it.qty, it.unit) * factor
+    }
+  }
+  return out
+}
+
+/** Receitas que (direta ou indiretamente) usam a receita `id` — para não criar ciclo */
+export function recipesUsing(id, recipes) {
+  const out = new Set()
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const r of recipes) {
+      if (out.has(r.id)) continue
+      if ((r.items || []).some((it) => it.recipeId && (it.recipeId === id || out.has(it.recipeId)))) { out.add(r.id); changed = true }
+    }
   }
   return out
 }
@@ -87,7 +161,7 @@ export function orderTotals(order, recipes, ingredients, settings) {
   let cost = 0
   for (const it of order.items || []) {
     const r = recipes.find((x) => x.id === it.recipeId)
-    if (r) cost += recipeCost(r, ingredients, settings).unitCost * (Number(it.qty) || 0)
+    if (r) cost += recipeCost(r, ingredients, settings, recipes).unitCost * (Number(it.qty) || 0)
   }
   const paid = order.paid ? total : Math.min(total, Number(order.deposit) || 0)
   return { subtotal, total, cost, profit: total - cost, paid, due: total - paid }

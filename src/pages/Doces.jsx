@@ -4,11 +4,11 @@ import { Plus, Trash2, Search, CopyPlus, Timer, Percent, Layers, Wand2, Package 
 import { useStore } from '../store'
 import { Card, Btn, IconBtn, Modal, Field, NumInput, Badge, PageHead, Empty, Chips, AnimatedNumber } from '../components/ui'
 import { IngredientForm } from './Ingredientes'
-import { uid, brl, brlFine, pct, recipeCost, baseOf, compatibleUnits, UNITS, EMOJIS, fmtQty, toBase, costPerBase } from '../utils'
+import { uid, brl, brlFine, pct, recipeCost, recipeNeeds, recipesUsing, autoWeight, baseOf, compatibleUnits, UNITS, SUB_UNITS, EMOJIS, fmtQty, num, costPerBase } from '../utils'
 
 function RecipeEditor({ initial, onClose }) {
   const { state, upsert, remove, notify } = useStore()
-  const { ingredients, categories, settings } = state
+  const { ingredients, categories, settings, recipes } = state
   const [r, setR] = useState(() => initial || {
     id: uid(), name: '', categoryId: categories[0]?.id || '', emoji: '🍫', items: [], yield: 30, yieldLabel: 'unidades',
     prepMinutes: 60, overheadPct: settings.overheadPct, marginPct: settings.marginPct, extraCost: 0, price: '', notes: '',
@@ -17,7 +17,16 @@ function RecipeEditor({ initial, onClose }) {
   const [fixIng, setFixIng] = useState(null)
   const [sim, setSim] = useState('')
   const set = (k) => (v) => setR((s) => ({ ...s, [k]: v?.target ? v.target.value : v }))
-  const c = recipeCost(r, ingredients, settings)
+  const c = recipeCost(r, ingredients, settings, recipes)
+  // recheios possíveis: outras receitas que não usam esta (evita ciclo)
+  const blocked = recipesUsing(r.id, recipes)
+  const subOpts = recipes.filter((x) => x.id !== r.id && !blocked.has(x.id)).sort((a, b) => (b.isBase ? 1 : 0) - (a.isBase ? 1 : 0) || a.name.localeCompare(b.name))
+  const addSub = () => {
+    const first = subOpts.find((x) => !r.items.some((it) => it.recipeId === x.id)) || subOpts[0]
+    if (!first) return notify('Cadastre primeiro a receita do recheio (ex.: Brigadeiro de chocolate)')
+    setR((s) => ({ ...s, items: [...s.items, { id: uid(), recipeId: first.id, qty: '', unit: 'g' }] }))
+  }
+  const weightAuto = autoWeight(r, ingredients, recipes)
 
   const addLine = (type) => {
     const first = ingredients.find((i) => i.type === type && !r.items.some((it) => it.ingredientId === i.id)) || ingredients.find((i) => i.type === type)
@@ -44,19 +53,20 @@ function RecipeEditor({ initial, onClose }) {
   const ingOpts = ingredients.filter((i) => i.type !== 'embalagem').sort((a, b) => a.name.localeCompare(b.name))
   const pkgOpts = ingredients.filter((i) => i.type === 'embalagem').sort((a, b) => a.name.localeCompare(b.name))
   const comp = [
-    { k: 'Ingredientes', v: c.ingredientsCost, color: 'var(--honey)' },
+    { k: 'Ingredientes e recheios', v: c.ingredientsCost, color: 'var(--honey)' },
     { k: 'Embalagens', v: c.packagingCost, color: '#f4b6a6' },
     { k: 'Mão de obra', v: c.laborCost, color: '#bcd8f0' },
     { k: 'Custos indiretos', v: c.overheadCost, color: '#c9e4c5' },
     { k: 'Extras', v: c.extraCost, color: '#e2cdf2' },
   ]
   const simQty = Number(sim) || 0
-  const simNeeds = simQty > 0 ? r.items.map((it) => {
-    const ing = ingredients.find((i) => i.id === it.ingredientId)
-    return ing && { ing, need: toBase(it.qty, it.unit) * simQty / Math.max(1, Number(r.yield) || 1) }
+  const simNeeds = simQty > 0 ? Object.entries(recipeNeeds(r, simQty, recipes, ingredients)).map(([id, need]) => {
+    const ing = ingredients.find((i) => i.id === id)
+    return ing && { ing, need }
   }).filter(Boolean) : []
 
   const renderLines = (type) => r.items
+    .filter((it) => !it.recipeId)
     .filter((it) => (ingredients.find((i) => i.id === it.ingredientId)?.type === 'embalagem') === (type === 'embalagem'))
     .map((it) => {
       const ing = ingredients.find((i) => i.id === it.ingredientId)
@@ -82,6 +92,26 @@ function RecipeEditor({ initial, onClose }) {
         </motion.div>
       )
     })
+
+  const renderSubs = () => r.items.filter((it) => it.recipeId).map((it) => {
+    const line = c.lines.find((l) => l.id === it.id)
+    const sub = recipes.find((x) => x.id === it.recipeId)
+    return (
+      <motion.div key={it.id} layout className="line" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20, height: 0 }}>
+        <select className="input" value={it.recipeId} onChange={(e) => setLine(it.id, { recipeId: e.target.value })}>
+          {subOpts.map((o) => <option key={o.id} value={o.id}>{o.isBase ? '🥣 ' : ''}{o.name}</option>)}
+        </select>
+        <NumInput value={it.qty} onChange={(v) => setLine(it.id, { qty: v })} placeholder="Qtd." />
+        <select className="input" value={it.unit} onChange={(e) => setLine(it.id, { unit: e.target.value })}>
+          {Object.entries(SUB_UNITS).map(([k, l]) => <option key={k} value={k}>{k === 'un' && sub ? sub.yieldLabel || l : l}</option>)}
+        </select>
+        {line?.incomplete
+          ? <button type="button" className="btn sm danger" style={{ whiteSpace: 'normal', lineHeight: 1.1 }} onClick={() => notify(`Abra a receita "${sub?.name}" e confira os preços dos ingredientes e o peso total.`)}>⚠️ revisar</button>
+          : <div className="cost" title={line ? `${brlFine(line.perGram)} por grama · ${num(line.grams, 0)} g` : ''}>{brl(line?.cost || 0)}</div>}
+        <IconBtn icon={Trash2} danger title="Remover" onClick={() => delLine(it.id)} />
+      </motion.div>
+    )
+  })
 
   return (
     <Modal open onClose={onClose} width={1080} title={initial ? r.name || 'Editar doce' : 'Novo doce'} icon={r.emoji}
@@ -110,7 +140,15 @@ function RecipeEditor({ initial, onClose }) {
             <Field label="Quanto rende"><NumInput value={r.yield} onChange={set('yield')} min="1" /></Field>
             <Field label="Unidade"><input className="input" value={r.yieldLabel} onChange={set('yieldLabel')} placeholder="unidades, fatias, potes..." /></Field>
             <Field label="Tempo de preparo" hint="min"><NumInput value={r.prepMinutes} onChange={set('prepMinutes')} /></Field>
+            <Field label="Peso da receita pronta" hint={`g · ${weightAuto > 0 ? `soma dos ingredientes: ${num(weightAuto, 0)} g` : 'opcional'}`}>
+              <NumInput value={r.batchWeight} onChange={set('batchWeight')} placeholder={weightAuto > 0 ? String(Math.round(weightAuto)) : 'Ex.: 650'} />
+            </Field>
           </div>
+          <label className="toggle mt">
+            <input type="checkbox" checked={!!r.isBase} onChange={(e) => setR({ ...r, isBase: e.target.checked })} />
+            🥣 É recheio/base — usado dentro de outras receitas (não aparece no cardápio nem nas encomendas)
+          </label>
+          {r.isBase && <p className="tiny muted" style={{ marginTop: 6 }}>Informe o <b>peso da receita pronta</b> se ela perde peso no fogo (ex.: brigadeiro). Se deixar em branco, usamos a soma dos ingredientes.</p>}
 
           <div className="section-title row between" style={{ display: 'flex' }}>
             <span>🥚 Ingredientes <span className="tiny" style={{ textTransform: 'none' }}>(quantidade para a receita inteira)</span></span>
@@ -120,7 +158,14 @@ function RecipeEditor({ initial, onClose }) {
             </span>
           </div>
           <div className="lines"><AnimatePresence initial={false}>{renderLines('ingrediente')}</AnimatePresence></div>
-          {!r.items.some((it) => ingredients.find((i) => i.id === it.ingredientId)?.type !== 'embalagem') && <p className="small muted">Adicione os ingredientes com as quantidades usadas.</p>}
+          {!r.items.some((it) => !it.recipeId && ingredients.find((i) => i.id === it.ingredientId)?.type !== 'embalagem') && <p className="small muted">Adicione os ingredientes com as quantidades usadas.</p>}
+
+          <div className="section-title" style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>🥣 Recheios e bases <span className="tiny" style={{ textTransform: 'none' }}>(outra receita, só a quantidade usada)</span></span>
+            <Btn size="sm" icon={Plus} onClick={addSub}>Adicionar recheio</Btn>
+          </div>
+          <div className="lines"><AnimatePresence initial={false}>{renderSubs()}</AnimatePresence></div>
+          {!r.items.some((it) => it.recipeId) && <p className="small muted">Ex.: no panetone, adicione <b>120 g</b> de "Brigadeiro de chocolate". Entra só o custo dos 120 g, não da receita inteira.</p>}
 
           <div className="section-title" style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span><Package size={15} style={{ verticalAlign: -2 }} /> Embalagens</span>
@@ -142,7 +187,7 @@ function RecipeEditor({ initial, onClose }) {
 
         <div className="summary">
           <h3 style={{ marginBottom: 6 }}>🧮 Ficha de custos</h3>
-          {c.lines.some((l) => l.ing && !(costPerBase(l.ing) > 0)) && <div className="small red bold" style={{ marginBottom: 8 }}>⚠️ Há ingrediente sem preço ou quantidade — toque em "sem preço" para corrigir. O custo abaixo está incompleto.</div>}
+          {c.incomplete && <div className="small red bold" style={{ marginBottom: 8 }}>⚠️ Há ingrediente ou recheio sem preço — toque no aviso vermelho para corrigir. O custo abaixo está incompleto.</div>}
           <div className="compo" style={{ margin: '8px 0 12px', height: 12 }}>
             {comp.map((x) => <motion.div key={x.k} title={x.k} animate={{ width: `${c.total > 0 ? (x.v / c.total) * 100 : 0}%` }} style={{ background: x.color }} />)}
           </div>
@@ -152,6 +197,7 @@ function RecipeEditor({ initial, onClose }) {
           <div className="line2 total"><span>Custo da receita</span><span>{brl(c.total)}</span></div>
           <div className="line2"><span>Rende</span><b>{r.yield || 0} {r.yieldLabel}</b></div>
           <div className="line2"><span>Custo por unidade</span><b>{brlFine(c.unitCost)}</b></div>
+          {c.weight > 0 && <div className="line2"><span>Peso {Number(r.batchWeight) > 0 ? 'informado' : 'estimado'} · custo por grama</span><b>{num(c.weight, 0)} g · {brlFine(c.costPerGram)}</b></div>}
           <div className="line2"><span>Preço sugerido ({pct(r.marginPct)})</span><b>{brl(c.suggested)}</b></div>
 
           <div className="section-title" style={{ marginTop: 14 }}>Preço de venda por unidade</div>
@@ -229,7 +275,7 @@ export default function Doces({ params }) {
         <motion.div layout className="grid g3">
           <AnimatePresence mode="popLayout">
             {list.map((r, i) => {
-              const c = recipeCost(r, ingredients, settings)
+              const c = recipeCost(r, ingredients, settings, recipes)
               const cc = categories.find((x) => x.id === r.categoryId)
               const missing = c.lines.some((l) => l.missing)
               return (
@@ -238,16 +284,25 @@ export default function Doces({ params }) {
                     <motion.div className="emoji-tile" style={{ background: (cc?.color || '#f7dc6f') + 'aa' }} whileHover={{ scale: 1.15, rotate: 10 }}>{r.emoji || cc?.emoji}</motion.div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <h3 style={{ margin: 0, fontSize: 17 }}>{r.name}</h3>
-                      <div className="small muted">{cc ? `${cc.emoji} ${cc.name}` : 'Sem categoria'}</div>
+                      <div className="small muted">{cc ? `${cc.emoji} ${cc.name}` : 'Sem categoria'}{r.isBase && <> · <Badge tone="purple">🥣 recheio</Badge></>}</div>
                     </div>
                     <IconBtn icon={CopyPlus} title="Duplicar" onClick={(e) => duplicate(r, e)} />
                   </div>
                   <div className="row between">
-                    <div>
-                      <div className="tiny muted bold">PREÇO / UNIDADE</div>
-                      <div className="price">{brl(c.price)}</div>
-                    </div>
-                    <Badge tone={c.realMargin >= 40 ? 'green' : c.realMargin >= 20 ? '' : 'red'}>Lucro {pct(c.realMargin)}</Badge>
+                    {r.isBase ? (
+                      <div>
+                        <div className="tiny muted bold">CUSTO POR 100 g</div>
+                        <div className="price">{brl(c.costPerGram * 100)}</div>
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="tiny muted bold">PREÇO / UNIDADE</div>
+                        <div className="price">{brl(c.price)}</div>
+                      </div>
+                    )}
+                    {r.isBase
+                      ? <Badge tone="purple">{num(c.weight, 0)} g por receita</Badge>
+                      : <Badge tone={c.realMargin >= 40 ? 'green' : c.realMargin >= 20 ? '' : 'red'}>Lucro {pct(c.realMargin)}</Badge>}
                   </div>
                   <div className="kv">
                     <div><small>Custo/un.</small><b>{brlFine(c.unitCost)}</b></div>
@@ -260,7 +315,7 @@ export default function Doces({ params }) {
                       <motion.div key={k} initial={{ width: 0 }} animate={{ width: `${c.total > 0 ? (v / c.total) * 100 : 0}%` }} transition={{ delay: 0.2 + k * 0.1, duration: 0.6 }} style={{ background: col }} />
                     ))}
                   </div>
-                  <div className="tiny muted">{r.items.length} itens na ficha · custo total {brl(c.total)}{missing && <span className="red"> · ⚠️ ingrediente removido</span>}{c.lines.some((l) => l.ing && !(costPerBase(l.ing) > 0)) && <span className="red bold"> · ⚠️ ingrediente sem preço</span>}</div>
+                  <div className="tiny muted">{r.items.length} itens na ficha · custo total {brl(c.total)}{missing && <span className="red"> · ⚠️ ingrediente removido</span>}{c.incomplete && <span className="red bold"> · ⚠️ ingrediente sem preço</span>}</div>
                 </Card>
               )
             })}

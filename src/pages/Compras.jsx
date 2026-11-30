@@ -21,7 +21,7 @@ export default function Compras({ go }) {
     for (const o of active) for (const it of o.items) {
       const r = recipes.find((x) => x.id === it.recipeId)
       if (!r) continue
-      for (const [id, q] of Object.entries(recipeNeeds(r, it.qty))) needs[id] = (needs[id] || 0) + q
+      for (const [id, q] of Object.entries(recipeNeeds(r, it.qty, recipes, ingredients))) needs[id] = (needs[id] || 0) + q
     }
     return ingredients.map((ing) => {
       const need = needs[ing.id] || 0

@@ -61,7 +61,7 @@ export default function Categorias({ go }) {
           <AnimatePresence>
             {categories.map((c, i) => {
               const items = recipes.filter((r) => r.categoryId === c.id)
-              const costs = items.map((r) => recipeCost(r, ingredients, settings))
+              const costs = items.map((r) => recipeCost(r, ingredients, settings, recipes))
               const avgMargin = costs.length ? costs.reduce((s, x) => s + x.realMargin, 0) / costs.length : 0
               const minP = costs.length ? Math.min(...costs.map((x) => x.price)) : 0
               const maxP = costs.length ? Math.max(...costs.map((x) => x.price)) : 0

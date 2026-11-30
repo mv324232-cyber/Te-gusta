@@ -12,7 +12,7 @@ export function finalizeOps(order, state, op) {
   for (const it of order.items) {
     const r = recipes.find((x) => x.id === it.recipeId)
     if (!r) continue
-    for (const [id, q] of Object.entries(recipeNeeds(r, it.qty))) needs[id] = (needs[id] || 0) + q
+    for (const [id, q] of Object.entries(recipeNeeds(r, it.qty, recipes, ingredients))) needs[id] = (needs[id] || 0) + q
   }
   const ops = Object.entries(needs).map(([id, q]) => {
     const ing = ingredients.find((i) => i.id === id)
@@ -40,7 +40,8 @@ function OrderForm({ initial, onClose }) {
   }
   const addItem = () => {
     if (!recipes.length) return notify('Cadastre doces primeiro')
-    const r = recipes[0]
+    const r = recipes.find((x) => !x.isBase)
+    if (!r) return notify('Cadastre doces para vender primeiro')
     setO((s) => ({ ...s, items: [...s.items, { id: uid(), recipeId: r.id, qty: r.yield || 1, unitPrice: priceOf(r.id) }] }))
   }
   const setItem = (id, patch) => setO((s) => ({ ...s, items: s.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }))
@@ -92,10 +93,10 @@ function OrderForm({ initial, onClose }) {
               <select className="input" value={it.recipeId} onChange={(e) => setItem(it.id, { recipeId: e.target.value, unitPrice: priceOf(e.target.value) })}>
                 {categories.map((c) => (
                   <optgroup key={c.id} label={`${c.emoji} ${c.name}`}>
-                    {recipes.filter((r) => r.categoryId === c.id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                    {recipes.filter((r) => !r.isBase && r.categoryId === c.id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                   </optgroup>
                 ))}
-                {recipes.filter((r) => !categories.some((c) => c.id === r.categoryId)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {recipes.filter((r) => !r.isBase && !categories.some((c) => c.id === r.categoryId)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
               <NumInput value={it.qty} onChange={(v) => setItem(it.id, { qty: v })} placeholder="Qtd." />
               <NumInput value={it.unitPrice} onChange={(v) => setItem(it.id, { unitPrice: v })} placeholder="R$/un" title="Preço unitário" />
