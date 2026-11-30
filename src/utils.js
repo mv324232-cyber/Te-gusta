@@ -95,7 +95,9 @@ export function recipeCost(recipe, ingredients, settings, recipes = [], seen = n
   const ingredientsCost = lines.filter((l) => !isPkg(l)).reduce((s, l) => s + l.cost, 0)
   const packagingCost = lines.filter(isPkg).reduce((s, l) => s + l.cost, 0)
   const materials = ingredientsCost + packagingCost
-  const laborCost = ((Number(recipe.prepMinutes) || 0) / 60) * (Number(settings.laborHour) || 0)
+  const mode = recipe.laborMode || 'hora'
+  const laborRate = recipe.laborHour === '' || recipe.laborHour == null ? Number(settings.laborHour) || 0 : Number(recipe.laborHour) || 0
+  const laborCost = mode === 'nao' ? 0 : mode === 'fixo' ? Number(recipe.laborFixed) || 0 : ((Number(recipe.prepMinutes) || 0) / 60) * laborRate
   const overheadPct = recipe.overheadPct ?? settings.overheadPct
   const overheadCost = materials * ((Number(overheadPct) || 0) / 100)
   const extraCost = Number(recipe.extraCost) || 0
@@ -110,7 +112,7 @@ export function recipeCost(recipe, ingredients, settings, recipes = [], seen = n
   const markup = unitCost > 0 ? (price / unitCost - 1) * 100 : 0
   const weight = recipeWeight(recipe, ingredients, recipes, seen)
   return {
-    lines, ingredientsCost, packagingCost, laborCost, overheadCost, extraCost, total,
+    lines, ingredientsCost, packagingCost, laborCost, laborRate, overheadCost, extraCost, total,
     yieldQty, unitCost, suggested, price, unitProfit, realMargin, markup,
     batchRevenue: price * yieldQty, batchProfit: unitProfit * yieldQty,
     weight, costPerGram: weight > 0 ? ingredientsCost / weight : 0,

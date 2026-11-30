@@ -4,6 +4,7 @@ import { Plus, Trash2, Search, CopyPlus, Timer, Percent, Layers, Wand2, Package 
 import { useStore } from '../store'
 import { Card, Btn, IconBtn, Modal, Field, NumInput, Badge, PageHead, Empty, Chips, AnimatedNumber } from '../components/ui'
 import { IngredientForm } from './Ingredientes'
+import { CategoryForm } from './Categorias'
 import { uid, brl, brlFine, pct, recipeCost, recipeNeeds, recipesUsing, autoWeight, baseOf, compatibleUnits, UNITS, SUB_UNITS, EMOJIS, fmtQty, num, costPerBase } from '../utils'
 
 function RecipeEditor({ initial, onClose }) {
@@ -15,6 +16,7 @@ function RecipeEditor({ initial, onClose }) {
   })
   const [newIng, setNewIng] = useState(false)
   const [fixIng, setFixIng] = useState(null)
+  const [newCat, setNewCat] = useState(false)
   const [sim, setSim] = useState('')
   const set = (k) => (v) => setR((s) => ({ ...s, [k]: v?.target ? v.target.value : v }))
   const c = recipeCost(r, ingredients, settings, recipes)
@@ -122,13 +124,17 @@ function RecipeEditor({ initial, onClose }) {
       <div className="editor">
         <div>
           <div className="form-grid">
-            <Field label="Nome do doce" style={{ gridColumn: 'span 2' }}><input className="input" autoFocus={!initial} value={r.name} onChange={set('name')} placeholder="Ex.: Brigadeiro de pistache" /></Field>
-            <Field label="Categoria">
-              <select className="input" value={r.categoryId} onChange={set('categoryId')}>
-                <option value="">Sem categoria</option>
-                {categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.emoji} {cat.name}</option>)}
-              </select>
-            </Field>
+            <Field label="Nome do doce" style={{ gridColumn: '1 / -1' }}><input className="input" autoFocus={!initial} value={r.name} onChange={set('name')} placeholder="Ex.: Brigadeiro de pistache" /></Field>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <span>Categoria</span>
+              <div className="row" style={{ gap: 6 }}>
+                <select className="input" style={{ flex: 1, minWidth: 0 }} value={r.categoryId} onChange={set('categoryId')} aria-label="Categoria">
+                  <option value="">{categories.length ? 'Sem categoria' : 'Nenhuma ainda →'}</option>
+                  {categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.emoji} {cat.name}</option>)}
+                </select>
+                <Btn type="button" size="sm" icon={Plus} onClick={() => setNewCat(true)} title="Criar categoria">Nova</Btn>
+              </div>
+            </div>
           </div>
           <div className="section-title">Ícone</div>
           <div className="emoji-grid">
@@ -139,7 +145,6 @@ function RecipeEditor({ initial, onClose }) {
           <div className="form-grid">
             <Field label="Quanto rende"><NumInput value={r.yield} onChange={set('yield')} min="1" /></Field>
             <Field label="Unidade"><input className="input" value={r.yieldLabel} onChange={set('yieldLabel')} placeholder="unidades, fatias, potes..." /></Field>
-            <Field label="Tempo de preparo" hint="min"><NumInput value={r.prepMinutes} onChange={set('prepMinutes')} /></Field>
             <Field label="Peso da receita pronta" hint={`g · ${weightAuto > 0 ? `soma dos ingredientes: ${num(weightAuto, 0)} g` : 'opcional'}`}>
               <NumInput value={r.batchWeight} onChange={set('batchWeight')} placeholder={weightAuto > 0 ? String(Math.round(weightAuto)) : 'Ex.: 650'} />
             </Field>
@@ -173,13 +178,30 @@ function RecipeEditor({ initial, onClose }) {
           </div>
           <div className="lines"><AnimatePresence initial={false}>{renderLines('embalagem')}</AnimatePresence></div>
 
+          <div className="section-title">👩‍🍳 Mão de obra</div>
+          <div className="form-grid">
+            <Field label="Cobrar mão de obra">
+              <select className="input" value={r.laborMode || 'hora'} onChange={set('laborMode')}>
+                <option value="hora">Por hora (tempo × valor da hora)</option>
+                <option value="fixo">Valor fixo pela receita</option>
+                <option value="nao">Não cobrar</option>
+              </select>
+            </Field>
+            {(r.laborMode || 'hora') === 'hora' && <>
+              <Field label="Valor da sua hora" hint={`R$ · padrão ${brl(settings.laborHour)}`}><NumInput value={r.laborHour} onChange={set('laborHour')} placeholder={String(settings.laborHour ?? '')} /></Field>
+              <Field label="Tempo de preparo" hint="min"><NumInput value={r.prepMinutes} onChange={set('prepMinutes')} /></Field>
+            </>}
+            {r.laborMode === 'fixo' && <Field label="Mão de obra" hint="R$ pela receita inteira"><NumInput value={r.laborFixed} onChange={set('laborFixed')} placeholder="Ex.: 25" /></Field>}
+          </div>
+          <p className="tiny muted" style={{ marginTop: 6 }}>Mão de obra desta receita: <b>{brl(c.laborCost)}</b>{(r.laborMode || 'hora') === 'hora' && <> ({r.prepMinutes || 0} min × {brl(c.laborRate)}/h)</>}. Deixe o valor da hora em branco para usar o padrão das Configurações.</p>
+
           <div className="section-title"><Percent size={15} /> Custos e margem</div>
           <div className="form-grid">
             <Field label="Custos indiretos" hint="% gás, luz, água"><NumInput value={r.overheadPct} onChange={set('overheadPct')} /></Field>
             <Field label="Outros custos" hint="R$"><NumInput value={r.extraCost} onChange={set('extraCost')} /></Field>
             <Field label="Margem desejada" hint="% sobre o custo"><NumInput value={r.marginPct} onChange={set('marginPct')} /></Field>
           </div>
-          <p className="tiny muted">Mão de obra calculada com {brl(settings.laborHour)}/hora (ajuste em Configurações).</p>
+
 
           <div className="section-title">📝 Modo de preparo / observações</div>
           <textarea className="input" rows={4} value={r.notes} onChange={set('notes')} placeholder="Passo a passo, validade, dicas..." />
@@ -234,6 +256,7 @@ function RecipeEditor({ initial, onClose }) {
       </div>
       {newIng && <IngredientForm open onClose={() => setNewIng(false)} />}
       {fixIng && <IngredientForm open initial={fixIng} onClose={() => setFixIng(null)} />}
+      {newCat && <CategoryForm onClose={(cat) => { setNewCat(false); if (cat?.id) setR((x) => ({ ...x, categoryId: cat.id, emoji: x.items.length ? x.emoji : cat.emoji })) }} />}
     </Modal>
   )
 }
