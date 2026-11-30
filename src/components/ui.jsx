@@ -1,6 +1,6 @@
 import { motion, AnimatePresence, animate } from 'framer-motion'
 import { X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export const fadeUp = {
   hidden: { opacity: 0, y: 18 },
@@ -82,17 +82,41 @@ export function Field({ label, hint, children, style }) {
   )
 }
 
-/** Input numérico que aceita vírgula */
-export function NumInput({ value, onChange, step = 'any', ...p }) {
+/** Converte o que foi digitado ("7,49", "7.49", "1.250,90") em número */
+export function parseNum(text) {
+  let t = String(text ?? '').trim().replace(/[^\d.,-]/g, '')
+  if (!t) return ''
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.') // vírgula é o decimal: pontos são milhar
+  else if ((t.match(/\./g) || []).length > 1) t = t.replace(/\.(?=.*\.)/g, '')
+  const n = Number(t)
+  return Number.isFinite(n) ? n : ''
+}
+const fmtInput = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? '' : String(v).replace('.', ','))
+
+/** Campo numérico que aceita vírgula (padrão brasileiro) e ponto, inclusive no celular */
+export function NumInput({ value, onChange, step, min, ...p }) {
+  const [text, setText] = useState(fmtInput(value))
+  const focused = useRef(false)
+  // acompanha mudanças vindas de fora (ex.: botão "Sugerido") sem atrapalhar a digitação
+  useEffect(() => {
+    if (!focused.current || parseNum(text) !== (value === '' ? '' : Number(value))) {
+      if (!focused.current) setText(fmtInput(value))
+    }
+  }, [value]) // eslint-disable-line
   return (
     <input
       className="input"
-      type="number"
+      type="text"
       inputMode="decimal"
-      step={step}
-      value={value ?? ''}
-      onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
-      onFocus={(e) => e.target.select()}
+      autoComplete="off"
+      value={text}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/[^\d.,-]/g, '')
+        setText(raw)
+        onChange(parseNum(raw))
+      }}
+      onFocus={(e) => { focused.current = true; e.target.select() }}
+      onBlur={() => { focused.current = false; setText(fmtInput(value)) }}
       {...p}
     />
   )

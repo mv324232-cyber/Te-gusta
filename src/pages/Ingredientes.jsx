@@ -15,6 +15,8 @@ export function IngredientForm({ open, onClose, initial }) {
   const unitCost = costPerBase(f)
   const save = () => {
     if (!f.name.trim()) return notify('Dê um nome ao ingrediente')
+    if (!(Number(f.packQty) > 0)) return notify('Informe quanto vem na embalagem (ex.: 395 g)')
+    if (!(Number(f.packPrice) > 0)) return notify('Informe o preço pago pela embalagem')
     upsert('ingredients', { ...f, name: f.name.trim() })
     notify('Ingrediente salvo!')
     onClose()
@@ -36,17 +38,18 @@ export function IngredientForm({ open, onClose, initial }) {
       </div>
       <div className="section-title"><Coins size={15} /> Como você compra</div>
       <div className="form-grid">
-        <Field label="Qtd. na embalagem"><NumInput value={f.packQty} onChange={set('packQty')} placeholder="395" /></Field>
+        <Field label="Qtd. na embalagem" hint="obrigatório"><NumInput value={f.packQty} onChange={set('packQty')} placeholder="Ex.: 395" /></Field>
         <Field label="Unidade">
           <select className="input" value={f.packUnit} onChange={set('packUnit')}>
             {Object.entries(UNITS).map(([k, u]) => <option key={k} value={k}>{u.label}</option>)}
           </select>
         </Field>
-        <Field label="Preço pago (R$)"><NumInput value={f.packPrice} onChange={set('packPrice')} placeholder="7,49" /></Field>
+        <Field label="Preço pago (R$)" hint="obrigatório"><NumInput value={f.packPrice} onChange={set('packPrice')} placeholder="Ex.: 7,49" /></Field>
       </div>
       <motion.div key={unitCost} initial={{ scale: 0.96, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="card" style={{ marginTop: 14, background: 'var(--honey-mist)', boxShadow: 'none', padding: 12 }}>
+        {!(unitCost > 0) ? <span className="red bold">⚠️ Preencha a quantidade da embalagem e o preço para calcular o custo.</span> : <>
         💡 Custo por <b>{base === 'un' ? 'unidade' : `1 ${base}`}</b>: <b>{brlFine(unitCost)}</b>
-        {base !== 'un' && <> · por {base === 'g' ? 'kg' : 'litro'}: <b>{brl(unitCost * 1000)}</b></>}
+        {base !== 'un' && <> · por {base === 'g' ? 'kg' : 'litro'}: <b>{brl(unitCost * 1000)}</b></>}</>}
       </motion.div>
       <div className="section-title"><Package size={15} /> Estoque</div>
       <div className="form-grid">
@@ -109,6 +112,7 @@ export default function Ingredientes() {
 
   const stockValue = ingredients.reduce((s, i) => s + costPerBase(i) * (Number(i.stock) || 0), 0)
   const low = ingredients.filter((i) => Number(i.stock) <= Number(i.minStock)).length
+  const incomplete = ingredients.filter((i) => !(costPerBase(i) > 0))
 
   const del = (ing) => {
     const used = recipes.filter((r) => r.items?.some((it) => it.ingredientId === ing.id))
@@ -128,6 +132,12 @@ export default function Ingredientes() {
         <Stat i={2} icon={AlertTriangle} tone="red" label="Estoque baixo" value={low} format={(v) => Math.round(v)} sub="abaixo do mínimo" />
       </div>
 
+      {incomplete.length > 0 && (
+        <Card i={1} className="mb" style={{ borderColor: 'var(--red)', background: 'var(--red-pale)' }}>
+          <b className="red">⚠️ {incomplete.length} ingrediente(s) sem quantidade ou preço — o custo das receitas que usam eles fica errado (R$ 0,00):</b>
+          <div className="chips mt">{incomplete.map((i) => <Btn key={i.id} size="sm" variant="ghost" onClick={() => setEditing(i)}>{i.name}</Btn>)}</div>
+        </Card>
+      )}
       <Card i={1}>
         <div className="row between wrap mb">
           <div className="chips-wrap" style={{ minWidth: 0, maxWidth: '100%' }}><Chips scroll id="ing-type" value={type} onChange={setType} options={[
@@ -152,7 +162,7 @@ export default function Ingredientes() {
                           <div className="bold">{ing.type === 'embalagem' ? '📦' : '🥚'} {ing.name}</div>
                           {ing.supplier && <div className="tiny muted">{ing.supplier}</div>}
                         </td>
-                        <td className="small" data-label="Embalagem">{ing.packQty} {UNITS[ing.packUnit]?.label} por <b>{brl(ing.packPrice)}</b></td>
+                        <td className="small" data-label="Embalagem">{costPerBase(ing) > 0 ? <>{ing.packQty} {UNITS[ing.packUnit]?.label} por <b>{brl(ing.packPrice)}</b></> : <button className="btn sm danger" onClick={() => setEditing(ing)}>⚠️ Falta {!(Number(ing.packQty) > 0) ? 'a quantidade' : 'o preço'} — corrigir</button>}</td>
                         <td className="small" data-label="Custo unitário"><b>{brlFine(costPerBase(ing))}</b> / {base}{base !== 'un' && <div className="tiny muted">{brl(costPerBase(ing) * 1000)} / {base === 'g' ? 'kg' : 'L'}</div>}</td>
                         <td className="full" data-label="Estoque">
                           <div className="row between small" style={{ marginBottom: 5 }}>

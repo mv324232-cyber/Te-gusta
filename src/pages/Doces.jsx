@@ -4,7 +4,7 @@ import { Plus, Trash2, Search, CopyPlus, Timer, Percent, Layers, Wand2, Package 
 import { useStore } from '../store'
 import { Card, Btn, IconBtn, Modal, Field, NumInput, Badge, PageHead, Empty, Chips, AnimatedNumber } from '../components/ui'
 import { IngredientForm } from './Ingredientes'
-import { uid, brl, brlFine, pct, recipeCost, baseOf, compatibleUnits, UNITS, EMOJIS, fmtQty, toBase } from '../utils'
+import { uid, brl, brlFine, pct, recipeCost, baseOf, compatibleUnits, UNITS, EMOJIS, fmtQty, toBase, costPerBase } from '../utils'
 
 function RecipeEditor({ initial, onClose }) {
   const { state, upsert, remove, notify } = useStore()
@@ -14,6 +14,7 @@ function RecipeEditor({ initial, onClose }) {
     prepMinutes: 60, overheadPct: settings.overheadPct, marginPct: settings.marginPct, extraCost: 0, price: '', notes: '',
   })
   const [newIng, setNewIng] = useState(false)
+  const [fixIng, setFixIng] = useState(null)
   const [sim, setSim] = useState('')
   const set = (k) => (v) => setR((s) => ({ ...s, [k]: v?.target ? v.target.value : v }))
   const c = recipeCost(r, ingredients, settings)
@@ -74,7 +75,9 @@ function RecipeEditor({ initial, onClose }) {
           <select className="input" value={it.unit} onChange={(e) => setLine(it.id, { unit: e.target.value })}>
             {compatibleUnits(base).map((u) => <option key={u} value={u}>{UNITS[u].label}</option>)}
           </select>
-          <div className="cost">{brl(line?.cost || 0)}</div>
+          {ing && !(costPerBase(ing) > 0)
+            ? <button type="button" className="btn sm danger" style={{ whiteSpace: 'normal', lineHeight: 1.1 }} onClick={() => setFixIng(ing)} title="Este ingrediente está sem quantidade ou preço">⚠️ sem preço</button>
+            : <div className="cost">{brl(line?.cost || 0)}</div>}
           <IconBtn icon={Trash2} danger title="Remover" onClick={() => delLine(it.id)} />
         </motion.div>
       )
@@ -139,6 +142,7 @@ function RecipeEditor({ initial, onClose }) {
 
         <div className="summary">
           <h3 style={{ marginBottom: 6 }}>🧮 Ficha de custos</h3>
+          {c.lines.some((l) => l.ing && !(costPerBase(l.ing) > 0)) && <div className="small red bold" style={{ marginBottom: 8 }}>⚠️ Há ingrediente sem preço ou quantidade — toque em "sem preço" para corrigir. O custo abaixo está incompleto.</div>}
           <div className="compo" style={{ margin: '8px 0 12px', height: 12 }}>
             {comp.map((x) => <motion.div key={x.k} title={x.k} animate={{ width: `${c.total > 0 ? (x.v / c.total) * 100 : 0}%` }} style={{ background: x.color }} />)}
           </div>
@@ -183,6 +187,7 @@ function RecipeEditor({ initial, onClose }) {
         </div>
       </div>
       {newIng && <IngredientForm open onClose={() => setNewIng(false)} />}
+      {fixIng && <IngredientForm open initial={fixIng} onClose={() => setFixIng(null)} />}
     </Modal>
   )
 }
@@ -255,7 +260,7 @@ export default function Doces({ params }) {
                       <motion.div key={k} initial={{ width: 0 }} animate={{ width: `${c.total > 0 ? (v / c.total) * 100 : 0}%` }} transition={{ delay: 0.2 + k * 0.1, duration: 0.6 }} style={{ background: col }} />
                     ))}
                   </div>
-                  <div className="tiny muted">{r.items.length} itens na ficha · custo total {brl(c.total)}{missing && <span className="red"> · ⚠️ ingrediente removido</span>}</div>
+                  <div className="tiny muted">{r.items.length} itens na ficha · custo total {brl(c.total)}{missing && <span className="red"> · ⚠️ ingrediente removido</span>}{c.lines.some((l) => l.ing && !(costPerBase(l.ing) > 0)) && <span className="red bold"> · ⚠️ ingrediente sem preço</span>}</div>
                 </Card>
               )
             })}
