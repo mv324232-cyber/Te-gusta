@@ -153,6 +153,12 @@ function RecipeEditor({ initial, onClose }) {
             <input type="checkbox" checked={!!r.isBase} onChange={(e) => setR({ ...r, isBase: e.target.checked })} />
             🥣 É recheio/base — usado dentro de outras receitas (não aparece no cardápio nem nas encomendas)
           </label>
+          {!r.isBase && (
+            <label className="toggle mt">
+              <input type="checkbox" checked={!r.hidden} onChange={(e) => setR({ ...r, hidden: !e.target.checked })} />
+              📖 Aparece no cardápio
+            </label>
+          )}
           {r.isBase && <p className="tiny muted" style={{ marginTop: 6 }}>Informe o <b>peso da receita pronta</b> se ela perde peso no fogo (ex.: brigadeiro). Se deixar em branco, usamos a soma dos ingredientes.</p>}
 
           <div className="section-title row between" style={{ display: 'flex' }}>
@@ -307,7 +313,7 @@ export default function Doces({ params }) {
                     <motion.div className="emoji-tile" style={{ background: (cc?.color || '#f7dc6f') + 'aa' }} whileHover={{ scale: 1.15, rotate: 10 }}>{r.emoji || cc?.emoji}</motion.div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <h3 style={{ margin: 0, fontSize: 17 }}>{r.name}</h3>
-                      <div className="small muted">{cc ? `${cc.emoji} ${cc.name}` : 'Sem categoria'}{r.isBase && <> · <Badge tone="purple">🥣 recheio</Badge></>}</div>
+                      <div className="small muted">{cc ? `${cc.emoji} ${cc.name}` : 'Sem categoria'}{r.isBase && <> · <Badge tone="purple">🥣 recheio</Badge></>}{!r.isBase && r.hidden && <> · <Badge tone="gray">fora do cardápio</Badge></>}</div>
                     </div>
                     <IconBtn icon={CopyPlus} title="Duplicar" onClick={(e) => duplicate(r, e)} />
                   </div>

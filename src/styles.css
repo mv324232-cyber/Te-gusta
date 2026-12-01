@@ -350,6 +350,23 @@ tbody tr:hover { background: var(--honey-mist); }
 .hero .hero-bee { position: absolute; right: 30px; top: 10px; }
 .hero .hex-float { position: absolute; color: rgba(255, 255, 255, 0.35); }
 
+/* Chave liga/desliga */
+.switch { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; font-weight: 800; font-size: 13px; color: var(--ink-soft); padding: 4px; flex-shrink: 0; }
+.switch .track { width: 46px; height: 26px; border-radius: 99px; background: #e4dccb; display: flex; align-items: center; padding: 3px; transition: background .2s; }
+.switch .knob { width: 20px; height: 20px; border-radius: 99px; background: white; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.switch.on .track { background: var(--green); justify-content: flex-end; }
+.switch.on { color: var(--green); }
+.switch .lbl { min-width: 78px; text-align: left; }
+
+/* Edição do cardápio */
+.menu-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px auto; gap: 12px; align-items: center; padding: 10px 2px; border-bottom: 1.5px dashed var(--line); }
+.menu-edit-row:last-child { border-bottom: 0; }
+.menu-edit-row.off .menu-edit-name { opacity: .55; }
+.menu-edit-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.menu-edit-name .em { font-size: 24px; }
+.menu-edit-name .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-cat-select { padding: 8px 10px; }
+
 @media (max-width: 960px) {
   .editor { grid-template-columns: 1fr; }
   .summary { position: static; }
@@ -457,6 +474,9 @@ tbody tr:hover { background: var(--honey-mist); }
   table.rtable td.acts { grid-column: 1 / -1; display: flex; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 4px; }
 
   .menu-sheet { padding: 22px 16px; border-radius: 20px; }
+  .menu-edit-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .menu-edit-row .menu-cat-select { grid-column: 1 / -1; grid-row: 2; }
+  .switch .lbl { min-width: 0; }
   .menu-sheet .logo { width: 130px; }
   .menu-item { font-size: 15px; }
   .toast { bottom: calc(90px + env(safe-area-inset-bottom)); width: max-content; max-width: 90vw; }

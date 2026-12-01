@@ -277,3 +277,13 @@ export function Toast({ toast }) {
     </AnimatePresence>
   )
 }
+
+/** Chave liga/desliga */
+export function Switch({ checked, onChange, label }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} className={`switch ${checked ? 'on' : ''}`} onClick={onChange}>
+      <span className="track"><motion.span className="knob" layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} /></span>
+      {label && <span className="lbl">{label}</span>}
+    </button>
+  )
+}
